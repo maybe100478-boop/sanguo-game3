@@ -21,3 +21,46 @@ html, body {
 /* HTML 창을 올려놓을 자리. 비어 있을 땐 클릭을 막지 않는다 */
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
+
+/* ---------- HTML 창 (장수 카드, 로그) ---------- */
+/* 창 폭은 게임 화면 폭(화면 높이 × 9/16 과 화면 폭 중 작은 쪽)에 맞춘다 */
+:root { --w: min(100vw, calc(100dvh * 9 / 16)); }
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.6); padding: calc(var(--w) * 0.04);
+}
+.card {
+  position: relative; width: calc(var(--w) * 0.86); max-height: 92dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: calc(var(--w) * 0.025);
+  padding: calc(var(--w) * 0.045); font-size: calc(var(--w) * 0.038);
+  background: #241d15; border: calc(var(--w) * 0.012) solid #d9b048; border-radius: calc(var(--w) * 0.025);
+  box-shadow: 0 0 0 calc(var(--w) * 0.006) #6b4a12 inset, 0 1em 3em rgba(0, 0, 0, 0.6);
+}
+.card h2 { margin: 0; color: #f3d98f; font-size: 1.6em; }
+.card-art {
+  height: calc(var(--w) * 0.42); border-radius: calc(var(--w) * 0.015); overflow: hidden;
+  background: radial-gradient(circle at 50% 38%, #4a4238 0 16%, transparent 17%), radial-gradient(ellipse at 50% 95%, #4a4238 0 38%, transparent 39%), var(--faction);
+}
+.card-art img { width: 100%; height: 100%; object-fit: cover; }
+.card-head { display: flex; align-items: baseline; gap: 0.6em; }
+.grade { padding: 0.1em 0.5em; border-radius: 0.3em; background: #d9b048; color: #2a2016; font-family: sans-serif; font-size: 0.75em; font-weight: bold; }
+.faction { margin-left: auto; color: #c9b994; }
+.card-stats { display: flex; flex-direction: column; gap: 0.35em; }
+.card-stat { display: grid; grid-template-columns: 4em 1fr 4.5em; align-items: center; gap: 0.6em; }
+.card-stat .track { height: 0.55em; background: #120f0b; border-radius: 0.3em; overflow: hidden; }
+.card-stat .track i { display: block; height: 100%; background: linear-gradient(90deg, #8a6a2a, #f3d98f); }
+.num { text-align: right; font-family: sans-serif; font-variant-numeric: tabular-nums; }
+.card-line { margin: 0; }
+.card-line span { color: #c9b994; font-size: 0.9em; }
+.card-skill { padding: 0.7em; background: #3a2c1a; border-left: 0.3em solid #f3d98f; border-radius: 0.3em; }
+.card-skill .chance { float: right; color: #c9b994; font-family: sans-serif; font-size: 0.85em; }
+.card-skill p { margin: 0.4em 0 0; font-size: 0.92em; }
+.card-skill .quote { color: #f3d98f; font-style: italic; }
+.popup-close {
+  font: inherit; min-height: 2.8em; margin-top: 0.3em; color: #f1e4c8; background: #5a2a1a;
+  border: 0.15em solid #c99a4a; border-radius: 0.4em; cursor: pointer;
+}
+.log-panel { height: 85dvh; }
+.log-lines { flex: 1; min-height: 0; overflow-y: auto; font-family: sans-serif; font-size: 0.85em; line-height: 1.5; }
+.log-lines p { margin: 0; white-space: pre-wrap; }
+.log-lines .round { margin-top: 0.5em; color: #f3d98f; }

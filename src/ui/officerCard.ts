@@ -1,0 +1,54 @@
+// 장수 카드 모양 상세 창: 이름, 능력치 5개, 공격 유형, 스킬
+import { assetPath, CARDS } from "../assets";
+import { ATTACK_TYPES, STAT_NAMES } from "../data/battle";
+import { FACTIONS } from "../data/factions";
+import type { StatKey } from "../data/officers";
+import type { Unit } from "../rules/battle";
+import { stat } from "../rules/battle";
+import { el, openPopup } from "./popup";
+
+const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+
+export function showOfficerCard(unit: Unit) {
+  const o = unit.officer;
+  const card = el("div", "card");
+  card.style.setProperty("--faction", hex(FACTIONS[o.faction].color));
+
+  const art = el("div", "card-art");
+  const img = el("img");
+  img.alt = "";
+  img.src = assetPath(CARDS[o.id] ?? "");
+  img.onerror = () => img.remove(); // 일러스트가 아직 없으면 빈 그림자 틀
+  art.append(img);
+
+  const head = el("div", "card-head");
+  head.append(el("span", "grade", "명장"), el("h2", "", o.name), el("span", "faction", FACTIONS[o.faction].name));
+
+  const stats = el("div", "card-stats");
+  for (const key of Object.keys(STAT_NAMES) as StatKey[]) {
+    const value = stat(unit, key);
+    const extra = unit.bonus[key] ?? 0;
+    const row = el("div", "card-stat");
+    const track = el("span", "track");
+    const fill = el("i");
+    fill.style.width = `${Math.min(100, value)}%`;
+    track.append(fill);
+    row.append(el("span", "label", STAT_NAMES[key]), track, el("b", "num", extra ? `${value} (+${extra})` : String(value)));
+    stats.append(row);
+  }
+
+  const type = ATTACK_TYPES[o.attack];
+  const attack = el("p", "card-line");
+  attack.append(el("b", "", `공격 · ${type.name}`), el("span", "", ` ${type.aim}을 노린다`));
+
+  const skill = el("div", "card-skill");
+  skill.append(
+    el("b", "", `스킬 · ${o.skill.name}`),
+    el("span", "chance", `발동 ${Math.round(o.skill.chance * 100)}%`),
+    el("p", "", o.skill.desc),
+    el("p", "quote", `"${o.skill.line}"`)
+  );
+
+  card.append(art, head, stats, attack, skill);
+  openPopup(card);
+}

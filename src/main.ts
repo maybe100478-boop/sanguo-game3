@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import "./style.css";
 import { SCREEN } from "./data/screen";
+import { BattleScene } from "./scenes/BattleScene";
 import { TitleScene } from "./scenes/TitleScene";
 
 // 720×1280 세로 화면을 기준으로 그리고, 휴대폰 화면에 맞춰 늘이거나 줄여 가운데에 놓는다.
@@ -13,8 +14,14 @@ const game = new Phaser.Game({
   height: SCREEN.height,
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [TitleScene]
+  scene: [TitleScene, BattleScene]
 });
 
+const params = new URLSearchParams(location.search);
 // 주소 끝에 ?debug 를 붙이면 개발자 도구에서 게임을 볼 수 있어요
-if (new URLSearchParams(location.search).has("debug")) Object.assign(window, { game });
+if (params.has("debug")) Object.assign(window, { game });
+// ?seed=123 을 붙이면 그 시드의 전투가 바로 열려요 (시험용)
+if (params.has("seed")) game.events.once("ready", () => {
+  game.scene.stop("title");
+  game.scene.start("battle", { seed: Number(params.get("seed")) || 1 });
+});

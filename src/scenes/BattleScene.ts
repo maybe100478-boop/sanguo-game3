@@ -1,0 +1,285 @@
+import Phaser from "phaser";
+import { IMAGES, imagePath } from "../assets";
+import { FACTIONS } from "../data/factions";
+import { OFFICERS, SINYA_BATTLE } from "../data/officers";
+import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
+import { simulateBattle, type BattleEvent, type BattleResult, type Unit } from "../rules/battle";
+import { battleLog, eventLines, OUTCOME_TEXT } from "../rules/battleLog";
+import { intScale } from "../rules/pixel";
+import { playOutcome, unlockAudio } from "../sound";
+import { closePopup } from "../ui/popup";
+import { showLog } from "../ui/logPanel";
+import { showOfficerCard } from "../ui/officerCard";
+import { makeButton, type Button } from "./button";
+
+const SIZE = TILE * intScale(TILE, 140); // 64 × 2 = 128
+const COLUMN = { ally: 180, enemy: 540 } as const;
+const ROWS = [300, 500, 700];
+const LOG = { x: 30, y: 840, w: 660, h: 270 };
+const BAR_W = 140;
+
+/** 한 번 불러오기에 실패한 그림은 다시 시도하지 않는다 (파일이 아직 없음) */
+const missing = new Set<string>();
+let runCounter = 0;
+
+type View = {
+  unit: Unit;
+  body: Phaser.GameObjects.Container;
+  bar: Phaser.GameObjects.Rectangle;
+  hp: number;
+};
+
+/** 명장 3:3 자동 전투 화면. 규칙(rules/battle)이 미리 끝까지 계산한 사건을 차례로 보여 준다 */
+export class BattleScene extends Phaser.Scene {
+  private result!: BattleResult;
+  private views = new Map<string, View>();
+  private logLines: string[] = [];
+  private logText!: Phaser.GameObjects.Text;
+  private roundText!: Phaser.GameObjects.Text;
+  private buttons: Button[] = [];
+  private speed = 1;
+  private skipping = false;
+  private finished = false;
+  private pending: (() => void) | null = null;
+  private cutIn: Phaser.GameObjects.Container | null = null;
+  private run = 0;
+
+  constructor() { super("battle"); }
+
+  init(data: { seed?: number; speed?: number }) {
+    this.result = simulateBattle({
+      allies: SINYA_BATTLE.allies.map(id => OFFICERS[id]),
+      enemies: SINYA_BATTLE.enemies.map(id => OFFICERS[id]),
+      seed: data.seed ?? 1
+    });
+    this.speed = data.speed ?? this.speed;
+    this.views.clear();
+    this.logLines = [];
+    this.buttons = [];
+    this.skipping = false;
+    this.finished = false;
+    this.pending = null;
+    this.cutIn = null;
+  }
+
+  preload() {
+    // 그림 파일이 있으면 쓰고, 없으면 임시 그림으로 그린다 (loaderror 는 무시)
+    this.load.on("loaderror", (file: Phaser.Loader.File) => missing.add(file.key));
+    for (const key of Object.keys(IMAGES)) {
+      if (!this.textures.exists(key) && !missing.has(key)) this.load.image(key, imagePath(key)!);
+    }
+  }
+
+  create() {
+    const { width } = SCREEN;
+    this.add.text(width / 2, 60, SINYA_BATTLE.title, { fontFamily: FONT, fontSize: "48px", color: "#f3d98f" }).setOrigin(0.5);
+    this.roundText = this.add.text(width / 2, 120, "", { fontFamily: FONT_PLAIN, fontSize: "28px", color: "#c9b994" }).setOrigin(0.5);
+    this.add.text(width - 20, 20, `시드 ${this.result.seed}`, { fontFamily: FONT_PLAIN, fontSize: "18px", color: "#6f6250" }).setOrigin(1, 0);
+    this.add.text(COLUMN.ally, 180, "우리 편", { fontFamily: FONT, fontSize: "28px", color: "#9fd3a8" }).setOrigin(0.5);
+    this.add.text(COLUMN.enemy, 180, "신야 수비군", { fontFamily: FONT, fontSize: "28px", color: "#a8bde8" }).setOrigin(0.5);
+
+    for (const unit of this.result.units) this.views.set(unit.id, this.makeUnit(unit));
+
+    this.add.rectangle(LOG.x, LOG.y, LOG.w, LOG.h, 0x120f0b, 0.85).setOrigin(0).setStrokeStyle(2, 0x4a3b28);
+    this.logText = this.add.text(LOG.x + 16, LOG.y + 12, "", {
+      fontFamily: FONT_PLAIN, fontSize: "24px", color: "#e8dcc0", lineSpacing: 6,
+      wordWrap: { width: LOG.w - 32, useAdvancedWrap: true }
+    });
+
+    this.showPlayButtons();
+    this.run = ++runCounter;
+    this.events.once("shutdown", () => { closePopup(); this.run = 0; });
+    void this.play(this.run);
+  }
+
+  /* ---------- 장수 그림 ---------- */
+
+  private makeUnit(unit: Unit): View {
+    const x = COLUMN[unit.side];
+    const y = ROWS[unit.slot];
+    const color = FACTIONS[unit.officer.faction].color;
+    const body = this.add.container(x, y);
+
+    let hitArea: Phaser.GameObjects.GameObject;
+    if (this.textures.exists(unit.officer.art)) {
+      const img = this.add.image(0, 0, unit.officer.art).setDisplaySize(SIZE, SIZE);
+      if (unit.side === "enemy") img.setFlipX(true);
+      body.add(img);
+      hitArea = img;
+    } else {
+      // 임시 그림: 세력 색 네모에 이름
+      const box = this.add.rectangle(0, 0, SIZE, SIZE, color).setStrokeStyle(4, 0xd9b048);
+      const name = this.add.text(0, 0, unit.officer.name, { fontFamily: FONT, fontSize: "36px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
+      body.add([box, name]);
+      hitArea = box;
+    }
+    hitArea.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
+
+    const barY = SIZE / 2 + 22;
+    this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
+    const bar = this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x6ac26a).setOrigin(0, 0.5);
+    return { unit, body, bar, hp: unit.maxHp };
+  }
+
+  private setHp(view: View, hp: number) {
+    view.hp = hp;
+    const rate = hp / view.unit.maxHp;
+    view.bar.width = BAR_W * rate;
+    view.bar.setFillStyle(rate > 0.5 ? 0x6ac26a : rate > 0.25 ? 0xe0b84a : 0xd9553a);
+    if (hp <= 0) view.body.setAlpha(0.3);
+  }
+
+  /* ---------- 재생 ---------- */
+
+  private wait(ms: number): Promise<void> {
+    if (this.skipping) return Promise.resolve();
+    return new Promise(resolve => {
+      this.pending = resolve;
+      this.time.delayedCall(ms / this.speed, () => { this.pending = null; resolve(); });
+    });
+  }
+
+  private tween(config: Phaser.Types.Tweens.TweenBuilderConfig) {
+    if (this.skipping) return;
+    this.tweens.add({ ...config, duration: (config.duration as number) / this.speed });
+  }
+
+  private async play(run: number) {
+    for (const event of this.result.events) {
+      if (this.skipping || this.run !== run) return;
+      await this.showEvent(event);
+    }
+    if (this.run === run) this.finish();
+  }
+
+  private async showEvent(e: BattleEvent) {
+    this.addLog(eventLines(e, this.result.units));
+    if (e.kind === "round") {
+      this.roundText.setText(`${e.round}턴`);
+      await this.wait(BATTLE_TIMING.round);
+      return;
+    }
+    if (e.kind === "end") return;
+
+    const actor = this.views.get(e.actor)!;
+    if (e.skill) await this.showCutIn(actor.unit, e.skill.name, e.skill.line);
+
+    // 짧게 앞으로 나갔다 돌아온다
+    const dx = actor.unit.side === "ally" ? 70 : -70;
+    this.tween({ targets: actor.body, x: actor.body.x + dx, duration: BATTLE_TIMING.lunge, yoyo: true, ease: "Quad.easeOut" });
+    await this.wait(BATTLE_TIMING.lunge);
+
+    for (const h of e.hits) {
+      const target = this.views.get(h.target)!;
+      this.setHp(target, h.hp);
+      if (h.hp > 0) this.tween({ targets: target.body, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 });
+      this.floatNumber(target, h.damage, !!e.skill);
+    }
+    await this.wait(BATTLE_TIMING.hit);
+    await this.wait(BATTLE_TIMING.after);
+  }
+
+  private floatNumber(target: View, damage: number, big: boolean) {
+    if (this.skipping) return;
+    const t = this.add.text(target.body.x, target.body.y - SIZE / 2, `-${damage}`, {
+      fontFamily: FONT_PLAIN, fontSize: big ? "44px" : "34px", color: big ? "#ffd75a" : "#ff8a6a", stroke: "#000000", strokeThickness: 5
+    }).setOrigin(0.5).setDepth(5);
+    this.tween({ targets: t, y: t.y - 60, alpha: 0, duration: 700, onComplete: () => t.destroy() });
+  }
+
+  private async showCutIn(unit: Unit, name: string, line: string) {
+    const { width } = SCREEN;
+    const fromLeft = unit.side === "ally";
+    const band = this.add.container(fromLeft ? -width : width * 2, 500).setDepth(10);
+    band.add([
+      this.add.rectangle(0, 0, width, 220, FACTIONS[unit.officer.faction].color, 0.95).setStrokeStyle(6, 0xd9b048),
+      this.add.text(0, -50, `${unit.officer.name} · ${name}`, { fontFamily: FONT, fontSize: "52px", color: "#fff3c4", stroke: "#000000", strokeThickness: 6 }).setOrigin(0.5),
+      this.add.text(0, 40, `"${line}"`, { fontFamily: FONT, fontSize: "30px", color: "#ffffff", align: "center", wordWrap: { width: width - 80, useAdvancedWrap: true } }).setOrigin(0.5)
+    ]);
+    this.cutIn = band;
+    this.tween({ targets: band, x: width / 2, duration: 220, ease: "Cubic.easeOut" });
+    await this.wait(BATTLE_TIMING.cutIn);
+    this.tween({ targets: band, x: fromLeft ? width * 2 : -width, duration: 200, ease: "Cubic.easeIn", onComplete: () => band.destroy() });
+    await this.wait(200);
+    if (this.cutIn === band) this.cutIn = null;
+  }
+
+  private addLog(lines: string[]) {
+    this.logLines.push(...lines);
+    // 상자에 들어가는 만큼만 최근 줄을 보여 준다
+    let shown = this.logLines.slice(-12);
+    this.logText.setText(shown);
+    while (shown.length > 1 && this.logText.height > LOG.h - 20) {
+      shown = shown.slice(1);
+      this.logText.setText(shown);
+    }
+  }
+
+  /** 건너뛰기: 남은 사건을 연출 없이 한꺼번에 적용한다 */
+  private skip() {
+    if (this.finished) return;
+    this.skipping = true;
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.pending?.();
+    this.cutIn?.destroy();
+    this.cutIn = null;
+    const shown = this.logLines.length;
+    const all = battleLog(this.result.events, this.result.units);
+    this.addLog(all.slice(shown));
+    for (const v of this.views.values()) {
+      v.body.setPosition(COLUMN[v.unit.side], ROWS[v.unit.slot]).setAlpha(1);
+      this.setHp(v, v.unit.maxHp);
+    }
+    for (const e of this.result.events) {
+      if (e.kind === "act") for (const h of e.hits) this.setHp(this.views.get(h.target)!, h.hp);
+    }
+    this.roundText.setText(`${this.result.rounds}턴`);
+    this.finish();
+  }
+
+  private finish() {
+    if (this.finished) return;
+    this.finished = true;
+    const { outcome } = this.result;
+    playOutcome(outcome);
+    const color = { win: "#ffd75a", draw: "#d8d0c0", lose: "#ff6a5a" }[outcome];
+    const banner = this.add.text(SCREEN.width / 2, 500, OUTCOME_TEXT[outcome], {
+      fontFamily: FONT, fontSize: "130px", color, stroke: "#000000", strokeThickness: 10
+    }).setOrigin(0.5).setDepth(20).setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 260, ease: "Back.easeOut" });
+    this.showEndButtons();
+  }
+
+  /* ---------- 아래 버튼 ---------- */
+
+  private clearButtons() {
+    this.buttons.forEach(b => b.destroy());
+    this.buttons = [];
+  }
+
+  private showPlayButtons() {
+    this.clearButtons();
+    const y = 1190;
+    const speedButton = makeButton(this, 190, y, 280, 100, `배속 x${this.speed}`, () => {
+      this.speed = this.speed === 1 ? 2 : 1;
+      speedButton.label.setText(`배속 x${this.speed}`);
+    });
+    this.buttons.push(speedButton, makeButton(this, 530, y, 280, 100, "건너뛰기 ▶▶", () => this.skip()));
+  }
+
+  private showEndButtons() {
+    this.clearButtons();
+    const y = 1190;
+    this.buttons.push(
+      makeButton(this, 128, y, 216, 100, "다시 보기", () => {
+        unlockAudio();
+        this.scene.restart({ seed: this.result.seed, speed: this.speed });
+      }, 32),
+      makeButton(this, 360, y, 216, 100, "로그 보기", () => {
+        showLog(`${SINYA_BATTLE.title} · ${OUTCOME_TEXT[this.result.outcome]}`, battleLog(this.result.events, this.result.units));
+      }, 32),
+      makeButton(this, 592, y, 216, 100, "처음으로", () => this.scene.start("title"), 32)
+    );
+  }
+}

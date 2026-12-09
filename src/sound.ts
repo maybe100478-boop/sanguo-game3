@@ -1,0 +1,42 @@
+// 임시 효과음 (WebAudio 로 직접 만든 소리). 나중에 진짜 소리 파일로 바꿀 수 있다.
+import type { Outcome } from "./rules/battle";
+
+let ctx: AudioContext | null = null;
+
+/** 휴대폰은 사용자가 누른 순간에만 소리를 켤 수 있어서, 버튼을 누를 때 불러 둔다 */
+export function unlockAudio() {
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch { ctx = null; }
+}
+
+function note(freq: number, start: number, length: number, type: OscillatorType = "triangle", volume = 0.18) {
+  if (!ctx) return;
+  const t = ctx.currentTime + start;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(volume, t + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + length + 0.05);
+}
+
+/** 승: 밝게 올라가는 4음 / 무: 같은 높이 두 번 / 패: 낮게 내려가는 3음 */
+export function playOutcome(outcome: Outcome) {
+  unlockAudio();
+  if (outcome === "win") {
+    [523, 659, 784].forEach((f, i) => note(f, i * 0.09, 0.18));
+    note(1047, 0.27, 0.5);
+    note(523, 0.27, 0.5, "sine", 0.1);
+  } else if (outcome === "draw") {
+    note(587, 0, 0.22);
+    note(587, 0.2, 0.4, "triangle", 0.14);
+  } else {
+    [392, 311, 233].forEach((f, i) => note(f, i * 0.16, i === 2 ? 0.6 : 0.22, "sawtooth", 0.08));
+  }
+}

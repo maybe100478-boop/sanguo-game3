@@ -7,3 +7,15 @@ export const SCREEN = {
 
 // 게임 안 도트 그림 한 칸의 원래 크기 (64×64)
 export const TILE = 64;
+
+export const FONT = '"Noto Serif KR", "Nanum Myeongjo", "Batang", serif';
+export const FONT_PLAIN = '"Noto Sans KR", "Malgun Gothic", sans-serif';
+
+/** 전투 연출 시간 (밀리초, x1 기준). 배속 x2 면 절반 */
+export const BATTLE_TIMING = {
+  round: 350,
+  lunge: 160,
+  hit: 380,
+  after: 260,
+  cutIn: 1300
+} as const;
