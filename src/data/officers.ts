@@ -52,21 +52,21 @@ export const OFFICERS: Record<string, Officer> = {
     stats: { war: 90, lead: 84, def: 78, int: 58, spd: 72 },
     skill: { name: "독안돌격", chance: 0.3, power: 1.8, target: "one", line: "눈 하나쯤이야, 아직 하나가 남았다!", desc: "적 한 명에게 큰 피해" }
   },
-  yujin: {
-    id: "yujin", name: "우금", faction: "wei", grade: "myeongjang", art: "officer-yujin", attack: "ranged",
-    stats: { war: 76, lead: 86, def: 88, int: 68, spd: 52 },
-    skill: { name: "엄군일제사", chance: 0.25, power: 0.7, target: "all", line: "대열을 흐트러뜨리지 마라. 일제히 쏴라!", desc: "적 전체에게 피해" }
+  xiahouyuan: {
+    id: "xiahouyuan", name: "하후연", faction: "wei", grade: "myeongjang", art: "officer-xiahouyuan", attack: "ranged",
+    stats: { war: 88, lead: 84, def: 70, int: 60, spd: 94 },
+    skill: { name: "질풍연사", chance: 0.3, power: 1.7, target: "one", line: "사흘 길을 하루에 달려왔다. 화살은 더 빠르지.", desc: "적 한 명에게 큰 피해" }
   },
-  lidian: {
-    id: "lidian", name: "이전", faction: "wei", grade: "myeongjang", art: "officer-lidian", attack: "magic",
-    stats: { war: 74, lead: 80, def: 72, int: 84, spd: 66 },
-    skill: { name: "복병계", chance: 0.3, power: 1.7, target: "one", line: "서두르는 군대는 숲을 살피지 않는 법.", desc: "적 한 명에게 큰 피해" }
+  caocao: {
+    id: "caocao", name: "조조", faction: "wei", grade: "myeongjang", art: "officer-caocao", attack: "magic",
+    stats: { war: 70, lead: 96, def: 74, int: 92, spd: 68 },
+    skill: { name: "패왕의 계", chance: 0.3, power: 0.8, target: "all", line: "천하의 흐름은 이미 내 손바닥 위에 있다.", desc: "적 전체에게 피해" }
   }
 };
 
 /** 임시 전투: 신야 공략전 */
 export const SINYA_BATTLE = {
   title: "신야 공략전",
-  allies: ["guanyu", "zhangfei", "zhaoyun"],
-  enemies: ["xiahoudun", "yujin", "lidian"]
+  allies: ["guanyu", "zhaoyun", "zhangfei"],
+  enemies: ["caocao", "xiahoudun", "xiahouyuan"]
 };

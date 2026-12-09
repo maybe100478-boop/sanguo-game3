@@ -13,11 +13,11 @@ const officer = (id: string) => ({ dot: `dot/officer-${id}.png`, real: `real/off
 /** 열쇠 이름 → public/assets/ 아래 파일 경로. 이 경로에 64×64 PNG를 넣으면 전투 화면 그림이 바뀐다 */
 export const IMAGES: Record<string, Record<ArtStyle, string>> = {
   "officer-guanyu": officer("guanyu"),
-  "officer-zhangfei": officer("zhangfei"),
   "officer-zhaoyun": officer("zhaoyun"),
+  "officer-zhangfei": officer("zhangfei"),
+  "officer-caocao": officer("caocao"),
   "officer-xiahoudun": officer("xiahoudun"),
-  "officer-yujin": officer("yujin"),
-  "officer-lidian": officer("lidian")
+  "officer-xiahouyuan": officer("xiahouyuan")
 };
 
 /**
@@ -32,11 +32,11 @@ const card = (file: string, face = { x: 0.5, y: 0.27, size: 0.46 }): CardArt => 
 
 export const CARDS: Record<string, CardArt> = {
   guanyu: card("guanyu"),
-  zhangfei: card("zhangfei"),
   zhaoyun: card("zhaoyun"),
+  zhangfei: card("zhangfei"),
+  caocao: card("caocao"),
   xiahoudun: card("xiahoudun"),
-  yujin: card("yujin"),
-  lidian: card("lidian")
+  xiahouyuan: card("xiahouyuan")
 };
 
 export const CARD_FOLDER = "cards";
