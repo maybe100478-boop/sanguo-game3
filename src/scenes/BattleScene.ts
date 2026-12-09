@@ -114,10 +114,11 @@ export class BattleScene extends Phaser.Scene {
       const name = this.add.text(0, 0, unit.officer.name, { fontFamily: FONT, fontSize: "36px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
       body.add([box, name]);
       hitArea = box;
-      // 도트가 오기 전까지는 카드 일러스트가 있으면 얼굴을 둥글게 잘라 쓴다
-      this.usePortrait(unit, body);
     }
     hitArea.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
+    // 도트가 오기 전까지는 카드 일러스트가 있으면 얼굴을 둥글게 잘라 쓴다.
+    // 두 번째 전투부터는 초상이 이미 있어서 바로 네모를 지우므로, 반드시 위의 setInteractive 뒤에 부른다.
+    if (!this.textures.exists(unit.officer.art)) this.usePortrait(unit, body);
 
     const barY = SIZE / 2 + 46;
     this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
