@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { IMAGES, imagePath } from "../assets";
+import { facePortrait, loadCardArt } from "../cardArt";
 import { FACTIONS } from "../data/factions";
+import { GRADES } from "../data/grades";
 import { OFFICERS, SINYA_BATTLE } from "../data/officers";
 import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
 import { simulateBattle, type BattleEvent, type BattleResult, type Unit } from "../rules/battle";
@@ -112,6 +114,8 @@ export class BattleScene extends Phaser.Scene {
       const name = this.add.text(0, 0, unit.officer.name, { fontFamily: FONT, fontSize: "36px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
       body.add([box, name]);
       hitArea = box;
+      // 도트가 오기 전까지는 카드 일러스트가 있으면 얼굴을 둥글게 잘라 쓴다
+      this.usePortrait(unit, body);
     }
     hitArea.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
 
@@ -119,6 +123,32 @@ export class BattleScene extends Phaser.Scene {
     this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
     const bar = this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x6ac26a).setOrigin(0, 0.5);
     return { unit, body, bar, hp: unit.maxHp };
+  }
+
+  /** 카드 일러스트의 얼굴 부분을 둥근 초상으로 (일러스트가 없으면 색 네모 그대로) */
+  private usePortrait(unit: Unit, body: Phaser.GameObjects.Container) {
+    const o = unit.officer;
+    const key = `face-${o.id}`;
+    const apply = () => {
+      if (!body.scene) return; // 그새 화면이 바뀌었다
+      body.removeAll(true);
+      const img = this.add.image(0, 0, key);
+      const name = this.add.text(0, SIZE / 2 - 10, o.name, {
+        fontFamily: FONT, fontSize: "26px", color: "#ffffff", stroke: "#000000", strokeThickness: 5
+      }).setOrigin(0.5);
+      body.add([img, name]);
+      img.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
+    };
+    if (this.textures.exists(key)) { apply(); return; }
+    void loadCardArt(o.id).then(img => {
+      if (!img || !body.scene) return;
+      if (!this.textures.exists(key)) {
+        const inner = `#${FACTIONS[o.faction].color.toString(16).padStart(6, "0")}`;
+        this.textures.addCanvas(key, facePortrait(o.id, img, SIZE, GRADES[o.grade].frame, inner))
+          ?.setFilter(Phaser.Textures.FilterMode.LINEAR); // 반실사는 부드럽게
+      }
+      apply();
+    });
   }
 
   private setHp(view: View, hp: number) {

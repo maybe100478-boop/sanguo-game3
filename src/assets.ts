@@ -1,7 +1,7 @@
 // 그림 파일 이름을 한곳에서 관리한다.
-// 장면(scenes)은 여기 있는 열쇠 이름만 쓰고, 실제 파일 경로는 모른다.
+// 장면(scenes)과 창(ui)은 여기 있는 열쇠 이름만 쓰고, 실제 파일 경로는 모른다.
 // 나중에 도트 → 반실사로 바꿀 때는 ART_STYLE 이나 아래 표의 경로만 바꾸면 된다.
-// 파일이 아직 없으면 장면이 임시 그림(세력 색 네모 + 이름)으로 대신 그린다.
+// 파일이 아직 없으면 임시 그림(세력 색 네모 + 이름)으로 대신 그린다.
 
 export type ArtStyle = "dot" | "real";
 
@@ -20,15 +20,30 @@ export const IMAGES: Record<string, Record<ArtStyle, string>> = {
   "officer-lidian": officer("lidian")
 };
 
-/** 카드(장수 카드)는 처음부터 반실사 일러스트. 파일이 없으면 빈 그림자 틀이 나온다 */
-export const CARDS: Record<string, string> = {
-  guanyu: "card/guanyu.png",
-  zhangfei: "card/zhangfei.png",
-  zhaoyun: "card/zhaoyun.png",
-  xiahoudun: "card/xiahoudun.png",
-  yujin: "card/yujin.png",
-  lidian: "card/lidian.png"
+/**
+ * 카드 일러스트(반실사, 세로 3:4): public/assets/cards/<이름>.<확장자>
+ * 확장자는 png → jpg → webp 순서로 찾아서 먼저 있는 것을 쓴다.
+ * face: 도트가 오기 전 전투 화면에 쓸 둥근 얼굴 자리 (그림 폭·높이에 대한 비율).
+ *   x, y = 얼굴 가운데, size = 원 지름 (그림 폭 기준). 얼굴이 어긋나면 이 숫자만 고친다.
+ */
+export type CardArt = { file: string; face: { x: number; y: number; size: number } };
+
+const card = (file: string, face = { x: 0.5, y: 0.27, size: 0.46 }): CardArt => ({ file, face });
+
+export const CARDS: Record<string, CardArt> = {
+  guanyu: card("guanyu"),
+  zhangfei: card("zhangfei"),
+  zhaoyun: card("zhaoyun"),
+  xiahoudun: card("xiahoudun"),
+  yujin: card("yujin"),
+  lidian: card("lidian")
 };
+
+export const CARD_FOLDER = "cards";
+export const CARD_EXTS = ["png", "jpg", "webp"] as const;
 
 export const assetPath = (file: string) => `assets/${file}`;
 export const imagePath = (key: string) => (IMAGES[key] ? assetPath(IMAGES[key][ART_STYLE]) : null);
+/** 카드 일러스트 후보 경로 (찾는 순서대로) */
+export const cardCandidates = (id: string) =>
+  CARDS[id] ? CARD_EXTS.map(ext => assetPath(`${CARD_FOLDER}/${CARDS[id].file}.${ext}`)) : [];

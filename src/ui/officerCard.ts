@@ -1,7 +1,8 @@
 // 장수 카드 모양 상세 창: 이름, 능력치 5개, 공격 유형, 스킬
-import { assetPath, CARDS } from "../assets";
+import { loadCardArt } from "../cardArt";
 import { ATTACK_TYPES, STAT_NAMES } from "../data/battle";
 import { FACTIONS } from "../data/factions";
+import { GRADES } from "../data/grades";
 import type { StatKey } from "../data/officers";
 import type { Unit } from "../rules/battle";
 import { stat } from "../rules/battle";
@@ -11,18 +12,27 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
 export function showOfficerCard(unit: Unit) {
   const o = unit.officer;
+  const grade = GRADES[o.grade];
   const card = el("div", "card");
   card.style.setProperty("--faction", hex(FACTIONS[o.faction].color));
+  card.style.setProperty("--frame", grade.frame);
+  card.style.setProperty("--frame-dark", grade.frameDark);
+  card.style.setProperty("--grade-text", grade.text);
 
+  // 세로 3:4 일러스트 + 등급 테두리. 일러스트가 아직 없으면 빈 그림자 틀
   const art = el("div", "card-art");
-  const img = el("img");
-  img.alt = "";
-  img.src = assetPath(CARDS[o.id] ?? "");
-  img.onerror = () => img.remove(); // 일러스트가 아직 없으면 빈 그림자 틀
-  art.append(img);
+  art.append(el("span", "card-art-name", o.name));
+  void loadCardArt(o.id).then(img => {
+    if (!img) return;
+    const shown = el("img");
+    shown.alt = o.name;
+    shown.src = img.src;
+    art.classList.add("has-art");
+    art.prepend(shown);
+  });
 
   const head = el("div", "card-head");
-  head.append(el("span", "grade", "명장"), el("h2", "", o.name), el("span", "faction", FACTIONS[o.faction].name));
+  head.append(el("span", "grade", grade.name), el("h2", "", o.name), el("span", "faction", FACTIONS[o.faction].name));
 
   const stats = el("div", "card-stats");
   for (const key of Object.keys(STAT_NAMES) as StatKey[]) {
