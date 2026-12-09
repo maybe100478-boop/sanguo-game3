@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #120f0b;
+  color: #f1e4c8;
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Phaser 가 720×1280 그림판을 화면에 맞춰(FIT) 가운데에 놓는다 */
+#game { position: fixed; inset: 0; }
+
+/* 도트 그림이 흐려지지 않게 (가장 가까운 점으로 늘이기) */
+#game canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* HTML 창을 올려놓을 자리. 비어 있을 땐 클릭을 막지 않는다 */
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
