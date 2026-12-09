@@ -31,12 +31,12 @@ export type CardArt = { file: string; face: { x: number; y: number; size: number
 const card = (file: string, face = { x: 0.5, y: 0.27, size: 0.46 }): CardArt => ({ file, face });
 
 export const CARDS: Record<string, CardArt> = {
-  guanyu: card("guanyu"),
-  zhaoyun: card("zhaoyun"),
-  zhangfei: card("zhangfei"),
-  caocao: card("caocao"),
-  xiahoudun: card("xiahoudun"),
-  xiahouyuan: card("xiahouyuan")
+  guanyu: card("guanyu", { x: 0.43, y: 0.22, size: 0.26 }),
+  zhaoyun: card("zhaoyun", { x: 0.59, y: 0.35, size: 0.24 }),
+  zhangfei: card("zhangfei", { x: 0.42, y: 0.2, size: 0.26 }),
+  caocao: card("caocao", { x: 0.58, y: 0.335, size: 0.24 }),
+  xiahoudun: card("xiahoudun", { x: 0.345, y: 0.24, size: 0.28 }),
+  xiahouyuan: card("xiahouyuan", { x: 0.545, y: 0.35, size: 0.28 })
 };
 
 export const CARD_FOLDER = "cards";

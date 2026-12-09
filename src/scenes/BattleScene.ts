@@ -119,7 +119,7 @@ export class BattleScene extends Phaser.Scene {
     }
     hitArea.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
 
-    const barY = SIZE / 2 + 22;
+    const barY = SIZE / 2 + 46;
     this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
     const bar = this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x6ac26a).setOrigin(0, 0.5);
     return { unit, body, bar, hp: unit.maxHp };
@@ -133,9 +133,10 @@ export class BattleScene extends Phaser.Scene {
       if (!body.scene) return; // 그새 화면이 바뀌었다
       body.removeAll(true);
       const img = this.add.image(0, 0, key);
-      const name = this.add.text(0, SIZE / 2 - 10, o.name, {
+      // 이름은 얼굴을 가리지 않게 원 아래에
+      const name = this.add.text(0, SIZE / 2 + 2, o.name, {
         fontFamily: FONT, fontSize: "26px", color: "#ffffff", stroke: "#000000", strokeThickness: 5
-      }).setOrigin(0.5);
+      }).setOrigin(0.5, 0);
       body.add([img, name]);
       img.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
     };
