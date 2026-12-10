@@ -4,7 +4,7 @@ import { CASTLES } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import { FONT, FONT_PLAIN, SCREEN } from "../data/screen";
 import { capOf, pending } from "../rules/economy";
-import { homeLevelOf, sortieTeam, troops } from "../rules/game";
+import { canTakeMoreCastles, castleLimit, fameForNext, homeLevelOf, sortieTeam, troops } from "../rules/game";
 import { newSeed } from "../rules/random";
 import { unlockAudio } from "../sound";
 import { getState } from "../store";
@@ -56,9 +56,11 @@ export class HomeScene extends Phaser.Scene {
     this.ready = this.add.text(cx + 210, 545, "", {
       fontFamily: FONT_PLAIN, fontSize: "22px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 10, y: 4 }
     }).setOrigin(0.5).setDepth(2);
-    makeButton(this, cx, 704, 480, 104, "주점 · 장수 등용", () => { unlockAudio(); showTavern(refresh); }, 40);
+    makeButton(this, cx, 704, 480, 104, "주점 · 장수 뽑기", () => { unlockAudio(); showTavern(refresh); }, 40);
     makeButton(this, cx, 828, 480, 104, "편성", () => { unlockAudio(); showFormation(refresh); }, 40);
-    this.notice = this.add.text(cx, 1070, "", { fontFamily: FONT_PLAIN, fontSize: "26px", color: "#e0b84a", align: "center" }).setOrigin(0.5);
+    this.notice = this.add.text(cx, 1070, "", {
+      fontFamily: FONT_PLAIN, fontSize: "26px", color: "#e0b84a", align: "center", lineSpacing: 6, wordWrap: { width: 620, useAdvancedWrap: true }
+    }).setOrigin(0.5);
     makeButton(this, cx, 1190, 300, 80, "처음으로", () => this.scene.start("title"), 30);
 
     this.events.once("shutdown", () => closePopup());
@@ -84,7 +86,7 @@ export class HomeScene extends Phaser.Scene {
     this.title.setText(`본거지 ${level}레벨`);
     this.look.setText(LOOKS[level] ?? "");
     const castles = s.captured.map(c => CASTLES[c].name).join(", ") || "없음";
-    this.status.setText(`부대 ${troops(s)}   ·   점령 ${castles}`);
+    this.status.setText(`명성 ${s.fame}  ·  금화 ${s.gold}  ·  부대 ${troops(s)}  ·  점령 ${castles}`);
     const names = s.formation.map(id => (id ? OFFICERS[id].name : "—"));
     this.team.setText(`출전 장수: ${names.join(" · ")}`);
     this.refreshLive();
@@ -93,7 +95,17 @@ export class HomeScene extends Phaser.Scene {
     this.notice.setText("");
     const cx = SCREEN.width / 2;
     if (s.captured.includes("sinya")) {
-      this.notice.setText("신야를 점령했다! 다음 성은 준비 중…");
+      // 다음 성은 아직 없다. 명성이 모자라면 그것부터 알려 준다
+      const need = fameForNext(s);
+      this.notice.setText(canTakeMoreCastles(s) || need === null
+        ? "신야를 점령했다! 다음 성은 준비 중…"
+        : `신야를 점령했다!
+성을 ${castleLimit(s.fame) + 1}개 가지려면 명성 ${need}이 필요하다 (지금 ${s.fame}).`);
+      this.sortie = null;
+      return;
+    }
+    if (!canTakeMoreCastles(s)) {
+      this.notice.setText(`명성이 모자라 더 공략할 수 없다. 명성 ${fameForNext(s)} 필요 (지금 ${s.fame}).`);
       this.sortie = null;
       return;
     }

@@ -111,7 +111,8 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 
 /* ---------- 건물·자원 창 ---------- */
 .panel-head .all-btn { margin-left: auto; }
-.stock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4em; }
+.stock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4em; }
+.swap-row .row-text { flex: 1; min-width: 0; }
 .stock-cell { display: flex; flex-direction: column; align-items: center; padding: 0.4em 0.2em; background: #120f0b; border-radius: 0.4em; }
 .stock-cell i { font-style: normal; color: #d9b048; }
 .stock-cell b { font-family: sans-serif; font-variant-numeric: tabular-nums; }
@@ -127,3 +128,16 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .row-buttons { display: flex; flex-wrap: wrap; gap: 0.4em; width: 100%; padding-left: 2.6em; align-items: center; }
 .row-buttons .row-btn { min-height: 2.4em; }
 .row-buttons .cost { color: #c9b994; font-family: sans-serif; font-size: 0.75em; }
+
+/* ---------- 주점 뽑기 ---------- */
+.draw-result { display: none; align-items: center; gap: 0.7em; padding: 0.6em; border-radius: 0.5em; background: #120f0b; border: 0.15em solid #6b5a40; }
+.draw-result.shown { display: flex; animation: pop 0.35s ease-out; }
+.draw-result .portrait { width: 4.2em; height: 4.2em; cursor: pointer; }
+.draw-result.grade-myeongjang { border-color: #d9b048; box-shadow: 0 0 1.2em rgba(217, 176, 72, 0.45); }
+.draw-result.grade-yongjang { border-color: #9b5fc0; }
+.draw-buttons { display: flex; gap: 0.5em; flex-wrap: wrap; }
+.draw-buttons .row-btn { flex: 1; }
+.big-btn { min-height: 3em; font-size: 1.1em; }
+.panel-note.small { font-size: 0.75em; font-family: sans-serif; }
+@keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .draw-result.shown { animation: none; } }

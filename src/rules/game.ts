@@ -1,10 +1,12 @@
-// 게임 상태 (그림 없는 순수 규칙): 자원 4종, 자원 건물, 데리고 있는 장수, 편성, 점령한 성.
+// 게임 상태 (그림 없는 순수 규칙): 자원 4종, 자원 건물, 금화, 명성, 데리고 있는 장수, 기억 조각, 편성, 점령한 성.
 // 함수는 상태를 고치지 않고 새 상태를 돌려준다.
-import { BUILDING_IDS, RESOURCE_IDS, START_RESOURCES, type BuildingId, type Resources } from "../data/economy";
-import { CASTLES, FORMATION_SIZE, START, TAVERN, type CastleId } from "../data/home";
+import { BUILDING_IDS, EXCHANGE, RESOURCE_IDS, START_RESOURCES, type BuildingId, type Resources } from "../data/economy";
+import type { GradeId } from "../data/grades";
+import { CASTLES, FAME_LIMITS, FORMATION_SIZE, START, TAVERN, type CastleId } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import type { Outcome } from "./battle";
-import { canUpgrade, collect, homeLevel, newBuildings, pay, upgradeCost, type Buildings } from "./economy";
+import { canPay, canUpgrade, collect, homeLevel, newBuildings, pay, upgradeCost, type Buildings } from "./economy";
+import type { Random } from "./random";
 
 export type GameState = {
   createdAt: number;
@@ -12,6 +14,12 @@ export type GameState = {
   res: Resources;
   /** 자원 건물 (레벨, 마지막으로 거둔 시각) */
   buildings: Buildings;
+  /** 금화 (주점 뽑기 재화) */
+  gold: number;
+  /** 명성: 가질 수 있는 성 수를 정한다 */
+  fame: number;
+  /** 장수별 기억 조각 (뽑기에서 이미 있는 장수가 나오면 +1. 강화는 나중에) */
+  shards: Record<string, number>;
   /** 데리고 있는 장수 id (등용한 순서) */
   owned: string[];
   /** 편성 칸. 빈 칸은 null */
@@ -23,31 +31,82 @@ export type GameState = {
 export function newGame(now: number): GameState {
   const formation: (string | null)[] = Array(FORMATION_SIZE).fill(null);
   START.officers.slice(0, FORMATION_SIZE).forEach((id, i) => { formation[i] = id; });
-  return { createdAt: now, res: { ...START_RESOURCES }, buildings: newBuildings(now), owned: [...START.officers], formation, captured: [] };
+  return { createdAt: now, res: { ...START_RESOURCES }, buildings: newBuildings(now), gold: START.gold, fame: START.fame, shards: {}, owned: [...START.officers], formation, captured: [] };
 }
-
-/** 등용 비용 (등급에 따라) */
-export const recruitCost = (id: string) => TAVERN.cost[OFFICERS[id].grade];
 
 /** 부대 수 = 1 + 점령한 성 수 (기획서 3장) */
 export const troops = (s: GameState) => 1 + s.captured.length;
 
-export type RecruitCheck = "ok" | "owned" | "food" | "absent";
+/* ---------- 명성 ---------- */
 
-export function canRecruit(s: GameState, id: string): RecruitCheck {
-  if (!TAVERN.guests.includes(id) || !OFFICERS[id]) return "absent";
-  if (s.owned.includes(id)) return "owned";
-  if (s.res.food < recruitCost(id)) return "food";
-  return "ok";
+/** 이 명성으로 가질 수 있는 성 수 */
+export function castleLimit(fame: number): number {
+  let n = 0;
+  for (const l of FAME_LIMITS) if (fame >= l.fame) n = l.castles;
+  return n;
 }
 
-/** 주점에서 등용. 식량을 내고, 편성에 빈 칸이 있으면 바로 넣는다. 안 되면 상태 그대로 */
-export function recruit(s: GameState, id: string): GameState {
-  if (canRecruit(s, id) !== "ok") return s;
+/** 다음 성을 가지려면 필요한 명성 (더 없으면 null) */
+export function fameForNext(s: GameState): number | null {
+  return FAME_LIMITS.find(l => l.castles > s.captured.length)?.fame ?? null;
+}
+
+/** 지금 성을 하나 더 공략할 수 있나 (명성 기준) */
+export const canTakeMoreCastles = (s: GameState) => s.captured.length < castleLimit(s.fame);
+
+/* ---------- 금화 바꾸기 ---------- */
+
+export const canExchange = (s: GameState) => canPay(s.res, EXCHANGE.cost);
+
+/** 자원 한 묶음 → 금화 */
+export function exchange(s: GameState): GameState {
+  if (!canExchange(s)) return s;
+  return { ...s, res: pay(s.res, EXCHANGE.cost), gold: s.gold + EXCHANGE.gold };
+}
+
+/* ---------- 주점 뽑기 ---------- */
+
+/** 장수를 들인다. 편성에 빈 칸이 있으면 바로 넣는다 */
+export function addOfficer(s: GameState, id: string): GameState {
+  if (s.owned.includes(id) || !OFFICERS[id]) return s;
   const formation = [...s.formation];
   const empty = formation.indexOf(null);
   if (empty >= 0) formation[empty] = id;
-  return { ...s, res: { ...s.res, food: s.res.food - recruitCost(id) }, owned: [...s.owned, id], formation };
+  return { ...s, owned: [...s.owned, id], formation };
+}
+
+/** 뽑기 표: 장수마다 나올 확률 (등급 확률을 그 등급 장수 수로 나눈다) */
+export function drawTable(): { id: string; rate: number }[] {
+  const byGrade = new Map<GradeId, string[]>();
+  for (const id of TAVERN.guests) {
+    const g = OFFICERS[id].grade;
+    byGrade.set(g, [...(byGrade.get(g) ?? []), id]);
+  }
+  // 장수가 없는 등급의 확률은 있는 등급들에 나눠 준다
+  const total = [...byGrade.keys()].reduce((sum, g) => sum + TAVERN.gradeRates[g], 0);
+  return TAVERN.guests.map(id => {
+    const g = OFFICERS[id].grade;
+    return { id, rate: TAVERN.gradeRates[g] / total / byGrade.get(g)!.length };
+  });
+}
+
+export const canDraw = (s: GameState) => s.gold >= TAVERN.drawCost;
+
+export type DrawResult = { state: GameState; id: string; isNew: boolean };
+
+/** 뽑기 한 번. 금화가 모자라면 null */
+export function drawOfficer(s: GameState, rand: Random): DrawResult | null {
+  if (!canDraw(s)) return null;
+  const table = drawTable();
+  let roll = rand();
+  let id = table[table.length - 1].id;
+  for (const row of table) {
+    if (roll < row.rate) { id = row.id; break; }
+    roll -= row.rate;
+  }
+  const paid = { ...s, gold: s.gold - TAVERN.drawCost };
+  if (!s.owned.includes(id)) return { state: addOfficer(paid, id), id, isNew: true };
+  return { state: { ...paid, shards: { ...s.shards, [id]: (s.shards[id] ?? 0) + 1 } }, id, isNew: false };
 }
 
 /** 편성: 장수를 누르면 빠지고, 빠져 있으면 첫 빈 칸에 들어간다 */
@@ -106,7 +165,13 @@ export function fromV2(old: unknown, now: number): GameState | null {
   if (!old || typeof old !== "object") return null;
   const { food, ...rest } = old as { food?: unknown };
   if (typeof food !== "number") return null;
-  const next = { ...rest, res: { ...START_RESOURCES, food }, buildings: newBuildings(now) };
+  return fromV3({ ...rest, res: { ...START_RESOURCES, food }, buildings: newBuildings(now) });
+}
+
+/** 저장 3판(금화·명성 없던 때)을 4판으로: 금화·명성은 처음 값, 기억 조각은 없음 */
+export function fromV3(old: unknown): GameState | null {
+  if (!old || typeof old !== "object") return null;
+  const next = { gold: START.gold, fame: START.fame, shards: {}, ...(old as object) };
   return isGameState(next) ? next : null;
 }
 
@@ -121,6 +186,9 @@ export function isGameState(v: unknown): v is GameState {
       const b = s.buildings![k];
       return !!b && Number.isInteger(b.level) && b.level >= 1 && typeof b.since === "number" && Number.isFinite(b.since);
     }) &&
+    typeof s.gold === "number" && Number.isFinite(s.gold) && s.gold >= 0 &&
+    typeof s.fame === "number" && Number.isFinite(s.fame) &&
+    !!s.shards && typeof s.shards === "object" && Object.entries(s.shards).every(([k, v]) => k in OFFICERS && Number.isInteger(v) && v >= 0) &&
     ids(s.owned) &&
     Array.isArray(s.formation) && s.formation.length === FORMATION_SIZE &&
     s.formation.every(x => x === null || (typeof x === "string" && s.owned!.includes(x))) &&

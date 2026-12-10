@@ -2,10 +2,11 @@
 // version 은 저장 형식 번호다. 형식이 바뀌면 숫자를 올리고 예전 저장을 옮긴다.
 // 1 → 2: 뼈대(createdAt 만) → 식량·장수·편성·점령 성. 1판 저장은 내용이 없어 새로 시작한다.
 // 2 → 3: 식량 하나 → 자원 4종 + 자원 건물. 2판 저장은 식량을 살려서 옮긴다.
-import { fromV2, isGameState, type GameState } from "./game";
+// 3 → 4: 금화·명성·기억 조각 추가. 3판 저장은 처음 값을 붙여 옮긴다.
+import { fromV2, fromV3, isGameState, type GameState } from "./game";
 
 export const SAVE_KEY = "cheonha3-save";
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Storage = {
   getItem(key: string): string | null;
@@ -33,6 +34,7 @@ export function loadGame(storage: Storage, now = Date.now()): SaveState | null {
   if (!raw || typeof raw !== "object") return null;
   const { version, state } = raw as { version?: unknown; state?: unknown };
   if (version === 2) return fromV2(state, now);
+  if (version === 3) return fromV3(state);
   if (version !== SAVE_VERSION || !isGoodState(state)) return null;
   return state;
 }

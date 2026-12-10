@@ -32,3 +32,9 @@ export const ECONOMY = {
   /** 건물 레벨 올리기 비용: 지금 레벨 × 아래 값 */
   upgradeCost: { food: 0, wood: 120, stone: 80, iron: 30 } as Resources
 };
+
+/** 금화 바꾸기 (사용자 12-11): 자원 4종을 한 묶음씩 내고 금화를 받는다. 금화는 주점 뽑기에 쓴다 */
+export const EXCHANGE = {
+  cost: { food: 100, wood: 60, stone: 40, iron: 20 } as Resources,
+  gold: 10
+};

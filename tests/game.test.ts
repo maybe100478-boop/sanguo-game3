@@ -1,47 +1,77 @@
 import { describe, expect, it } from "vitest";
-import { START_RESOURCES } from "../src/data/economy";
-import { TAVERN } from "../src/data/home";
+import { EXCHANGE, START_RESOURCES } from "../src/data/economy";
+import { FAME_LIMITS, START, TAVERN } from "../src/data/home";
 import { OFFICERS } from "../src/data/officers";
-import { applyBattle, canRecruit, clearSlot, newGame, recruit, sortieTeam, toggleFormation, troops } from "../src/rules/game";
+import {
+  addOfficer, applyBattle, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForNext,
+  newGame, sortieTeam, toggleFormation, troops
+} from "../src/rules/game";
+import { makeRandom } from "../src/rules/random";
 
-describe("본거지: 등용·편성·점령", () => {
-  it("처음엔 관우 한 명, 식량, 부대 1개", () => {
+/** 원하는 수가 나오는 가짜 난수 */
+const fixed = (v: number) => () => v;
+
+describe("본거지: 뽑기·편성·점령", () => {
+  it("처음엔 관우 한 명, 자원, 금화, 명성, 부대 1개", () => {
     const s = newGame(0);
     expect(s.owned).toEqual(["guanyu"]);
     expect(s.formation).toEqual(["guanyu", null, null]);
-    expect(s.res.food).toBe(START_RESOURCES.food);
+    expect(s.res).toEqual(START_RESOURCES);
+    expect(s.gold).toBe(START.gold);
+    expect(s.fame).toBe(START.fame);
     expect(troops(s)).toBe(1);
   });
 
-  it("주점에서 등용하면 식량이 줄고 빈 편성 칸에 들어간다", () => {
-    const s = recruit(newGame(0), "zhaoyun");
-    expect(s.res.food).toBe(START_RESOURCES.food - TAVERN.cost.myeongjang);
-    expect(s.owned).toEqual(["guanyu", "zhaoyun"]);
-    expect(s.formation).toEqual(["guanyu", "zhaoyun", null]);
-  });
-
-  it("이미 있는 장수, 식량 부족, 주점에 없는 장수는 등용 안 됨", () => {
-    const s = recruit(newGame(0), "zhaoyun");
-    expect(canRecruit(s, "zhaoyun")).toBe("owned");
-    expect(recruit(s, "zhaoyun")).toBe(s);
-    expect(canRecruit(s, "caocao")).toBe("absent");
-    const poor = { ...newGame(0), res: { ...START_RESOURCES, food: TAVERN.cost.myeongjang - 1 } };
-    expect(canRecruit(poor, "zhangfei")).toBe("food");
-    expect(recruit(poor, "zhangfei")).toBe(poor);
-  });
-
-  it("등급마다 등용 비용이 다르다", () => {
-    expect(recruit(newGame(0), "guanping").res.food).toBe(START_RESOURCES.food - TAVERN.cost.yongjang);
-    expect(recruit(newGame(0), "menghuo").res.food).toBe(START_RESOURCES.food - TAVERN.cost.mujang);
-  });
-
-  it("주점의 장수는 모두 장수 데이터에 있다", () => {
-    for (const id of TAVERN.guests) expect(OFFICERS[id]?.id).toBe(id);
+  it("뽑기 표: 확률 합이 1, 주점 장수는 모두 장수 데이터에 있다", () => {
+    const table = drawTable();
+    expect(table.reduce((a, r) => a + r.rate, 0)).toBeCloseTo(1, 10);
+    for (const { id } of table) expect(OFFICERS[id]?.id).toBe(id);
     expect(new Set(TAVERN.guests).size).toBe(TAVERN.guests.length);
   });
 
+  it("뽑으면 금화가 줄고 새 장수는 빈 편성 칸에 들어간다", () => {
+    const r = drawOfficer(newGame(0), fixed(0))!; // 표의 첫 장수 (조운)
+    expect(r.id).toBe(TAVERN.guests[0]);
+    expect(r.isNew).toBe(true);
+    expect(r.state.gold).toBe(START.gold - TAVERN.drawCost);
+    expect(r.state.formation).toEqual(["guanyu", r.id, null]);
+  });
+
+  it("이미 있는 장수가 나오면 기억 조각 +1", () => {
+    const once = drawOfficer(newGame(0), fixed(0))!.state;
+    const twice = drawOfficer(once, fixed(0))!;
+    expect(twice.isNew).toBe(false);
+    expect(twice.state.owned).toEqual(once.owned);
+    expect(twice.state.shards[twice.id]).toBe(1);
+  });
+
+  it("금화가 모자라면 못 뽑는다", () => {
+    expect(drawOfficer({ ...newGame(0), gold: TAVERN.drawCost - 1 }, fixed(0))).toBeNull();
+  });
+
+  it("많이 뽑으면 확률 표와 비슷하게 나온다", () => {
+    const rand = makeRandom(7);
+    const count = new Map<string, number>();
+    let s = { ...newGame(0), gold: TAVERN.drawCost * 20000 };
+    for (let i = 0; i < 20000; i++) {
+      const r = drawOfficer(s, rand)!;
+      s = r.state;
+      count.set(r.id, (count.get(r.id) ?? 0) + 1);
+    }
+    for (const { id, rate } of drawTable()) expect((count.get(id) ?? 0) / 20000).toBeCloseTo(rate, 1);
+  });
+
+  it("자원 한 묶음을 금화로 바꾼다. 모자라면 그대로", () => {
+    const s = newGame(0);
+    const rich = { ...s, res: { food: 1000, wood: 1000, stone: 1000, iron: 1000 } };
+    const t = exchange(rich);
+    expect(t.gold).toBe(rich.gold + EXCHANGE.gold);
+    expect(t.res.iron).toBe(1000 - EXCHANGE.cost.iron);
+    expect(exchange(s)).toBe(s); // 처음엔 철광석 0
+  });
+
   it("편성: 누르면 빠지고 다시 누르면 첫 빈 칸에", () => {
-    let s = recruit(recruit(newGame(0), "zhaoyun"), "zhangfei");
+    let s = addOfficer(addOfficer(newGame(0), "zhaoyun"), "zhangfei");
     expect(sortieTeam(s)).toEqual(["guanyu", "zhaoyun", "zhangfei"]);
     s = toggleFormation(s, "guanyu");
     expect(s.formation).toEqual([null, "zhaoyun", "zhangfei"]);
@@ -49,7 +79,6 @@ describe("본거지: 등용·편성·점령", () => {
     s = clearSlot(s, 2);
     s = toggleFormation(s, "zhangfei");
     expect(s.formation).toEqual(["zhangfei", "zhaoyun", null]);
-    // 데리고 있지 않은 장수는 못 넣는다
     expect(toggleFormation(s, "caocao")).toBe(s);
   });
 
@@ -60,7 +89,24 @@ describe("본거지: 등용·편성·점령", () => {
     const won = applyBattle(s, "sinya", "win");
     expect(won.captured).toEqual(["sinya"]);
     expect(troops(won)).toBe(2);
-    // 두 번 이겨도 한 번만
     expect(applyBattle(won, "sinya", "win")).toBe(won);
+  });
+});
+
+describe("명성", () => {
+  it("명성에 따라 가질 수 있는 성 수", () => {
+    expect(castleLimit(0)).toBe(1);
+    expect(castleLimit(FAME_LIMITS[1].fame - 1)).toBe(1);
+    expect(castleLimit(FAME_LIMITS[1].fame)).toBe(2);
+    expect(castleLimit(1e9)).toBe(FAME_LIMITS.at(-1)!.castles);
+  });
+
+  it("처음 명성으로 신야는 공략할 수 있고, 그다음은 명성이 더 필요하다", () => {
+    const s = newGame(0);
+    expect(canTakeMoreCastles(s)).toBe(true);
+    const won = applyBattle(s, "sinya", "win");
+    expect(canTakeMoreCastles(won)).toBe(false);
+    expect(fameForNext(won)).toBe(FAME_LIMITS[1].fame);
+    expect(canTakeMoreCastles({ ...won, fame: FAME_LIMITS[1].fame })).toBe(true);
   });
 });

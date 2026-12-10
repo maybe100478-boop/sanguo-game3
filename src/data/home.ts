@@ -1,20 +1,39 @@
 import type { GradeId } from "./grades";
 
-// 주점·편성·성 숫자 (임시 값). 뽑기 재화가 정해지기 전까지 등용은 식량으로 한다. 자원·건물 숫자는 economy.ts
+// 주점 뽑기·명성·편성·성 숫자 (임시 값). 자원·건물·금화 바꾸기 숫자는 economy.ts
 export const START = {
   /** 처음부터 데리고 있는 장수 (기획서 6장: 처음에 관우를 준다) */
-  officers: ["guanyu"]
+  officers: ["guanyu"],
+  /** 처음 명성. 명성을 올리는 방법은 아직 안 정함 (사용자 12-11) */
+  fame: 100,
+  /** 처음 금화 (주점 뽑기 3번) */
+  gold: 30
 };
 
+/** 주점 뽑기: 금화를 내고 무작위로 한 명. 이미 있는 장수가 나오면 그 장수의 기억 조각 +1 */
 export const TAVERN = {
-  /** 주점에 와 있는 장수 (보이는 순서) */
+  /** 뽑기에서 나올 수 있는 장수 (보이는 순서) */
   guests: [
     "zhaoyun", "zhangfei", "zhugeliang", "machao", "huangzhong", "lubu", "zhouyu",
     "ganning", "weiyan", "guanping", "zhoucang", "menghuo"
   ],
-  /** 등급별 등용 비용 (식량) */
-  cost: { myeongjang: 100, yongjang: 60, mujang: 40 } as Record<GradeId, number>
+  /** 뽑기 한 번 금화 */
+  drawCost: 10,
+  /** 등급이 나올 확률 (합 1). 등급 안에서는 똑같은 확률 */
+  gradeRates: { myeongjang: 0.2, yongjang: 0.4, mujang: 0.4 } as Record<GradeId, number>
 };
+
+/**
+ * 명성에 따라 가질 수 있는 성 수 (사용자 12-11: 명성이 모여야 다음 성을 공략할 수 있다).
+ * 위에서부터 보고, 명성이 fame 이상이면 castles 개까지.
+ */
+export const FAME_LIMITS = [
+  { fame: 0, castles: 1 },
+  { fame: 300, castles: 2 },
+  { fame: 800, castles: 3 },
+  { fame: 1500, castles: 4 },
+  { fame: 3000, castles: 5 }
+];
 
 /** 편성 칸 수 = 전투에 나가는 장수 수 (등급 상관없음). 칸 순서가 전투 화면 위·가운데·아래 */
 export const FORMATION_SIZE = 3;
