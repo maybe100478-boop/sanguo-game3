@@ -108,3 +108,22 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .slot .portrait { width: 4.2em; height: 4.2em; }
 .slot small { color: #c9b994; font-family: sans-serif; font-size: 0.75em; }
 .slot.empty { border-style: dashed; border-color: #6b5a40; cursor: default; }
+
+/* ---------- 건물·자원 창 ---------- */
+.panel-head .all-btn { margin-left: auto; }
+.stock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4em; }
+.stock-cell { display: flex; flex-direction: column; align-items: center; padding: 0.4em 0.2em; background: #120f0b; border-radius: 0.4em; }
+.stock-cell i { font-style: normal; color: #d9b048; }
+.stock-cell b { font-family: sans-serif; font-variant-numeric: tabular-nums; }
+.stock-cell small { color: #8a7c66; font-family: sans-serif; font-size: 0.7em; }
+.building { align-items: flex-start; flex-wrap: wrap; }
+.building .row-text { flex: 1; min-width: 0; gap: 0.15em; }
+.res-mark {
+  flex: none; width: 2.2em; height: 2.2em; display: grid; place-items: center; border-radius: 0.4em;
+  background: #120f0b; color: #d9b048; font-size: 1.2em;
+}
+.fill-bar { display: block; height: 0.5em; margin-top: 0.2em; background: #120f0b; border-radius: 0.3em; overflow: hidden; }
+.fill-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6a8a3a, #c8e07a); }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 0.4em; width: 100%; padding-left: 2.6em; align-items: center; }
+.row-buttons .row-btn { min-height: 2.4em; }
+.row-buttons .cost { color: #c9b994; font-family: sans-serif; font-size: 0.75em; }

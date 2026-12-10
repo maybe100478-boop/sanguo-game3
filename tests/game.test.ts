@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { START, TAVERN } from "../src/data/home";
+import { START_RESOURCES } from "../src/data/economy";
+import { TAVERN } from "../src/data/home";
 import { OFFICERS } from "../src/data/officers";
 import { applyBattle, canRecruit, clearSlot, newGame, recruit, sortieTeam, toggleFormation, troops } from "../src/rules/game";
 
@@ -8,13 +9,13 @@ describe("본거지: 등용·편성·점령", () => {
     const s = newGame(0);
     expect(s.owned).toEqual(["guanyu"]);
     expect(s.formation).toEqual(["guanyu", null, null]);
-    expect(s.food).toBe(START.food);
+    expect(s.res.food).toBe(START_RESOURCES.food);
     expect(troops(s)).toBe(1);
   });
 
   it("주점에서 등용하면 식량이 줄고 빈 편성 칸에 들어간다", () => {
     const s = recruit(newGame(0), "zhaoyun");
-    expect(s.food).toBe(START.food - TAVERN.cost.myeongjang);
+    expect(s.res.food).toBe(START_RESOURCES.food - TAVERN.cost.myeongjang);
     expect(s.owned).toEqual(["guanyu", "zhaoyun"]);
     expect(s.formation).toEqual(["guanyu", "zhaoyun", null]);
   });
@@ -24,14 +25,14 @@ describe("본거지: 등용·편성·점령", () => {
     expect(canRecruit(s, "zhaoyun")).toBe("owned");
     expect(recruit(s, "zhaoyun")).toBe(s);
     expect(canRecruit(s, "caocao")).toBe("absent");
-    const poor = { ...newGame(0), food: TAVERN.cost.myeongjang - 1 };
+    const poor = { ...newGame(0), res: { ...START_RESOURCES, food: TAVERN.cost.myeongjang - 1 } };
     expect(canRecruit(poor, "zhangfei")).toBe("food");
     expect(recruit(poor, "zhangfei")).toBe(poor);
   });
 
   it("등급마다 등용 비용이 다르다", () => {
-    expect(recruit(newGame(0), "guanping").food).toBe(START.food - TAVERN.cost.yongjang);
-    expect(recruit(newGame(0), "menghuo").food).toBe(START.food - TAVERN.cost.mujang);
+    expect(recruit(newGame(0), "guanping").res.food).toBe(START_RESOURCES.food - TAVERN.cost.yongjang);
+    expect(recruit(newGame(0), "menghuo").res.food).toBe(START_RESOURCES.food - TAVERN.cost.mujang);
   });
 
   it("주점의 장수는 모두 장수 데이터에 있다", () => {

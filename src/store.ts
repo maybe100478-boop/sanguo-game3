@@ -18,9 +18,10 @@ export function hasSave(): boolean {
 export function getState(): GameState {
   if (!current) {
     const s = storage();
-    current = (s && loadGame(s)) || newGame(Date.now());
+    // 읽자마자 다시 저장한다: 예전 형식에서 옮겨 온 상태(건물 시각 등)를 바로 굳혀 두려고
+    setState((s && loadGame(s)) || newGame(Date.now()));
   }
-  return current;
+  return current!;
 }
 
 /** 상태를 바꾸고 바로 저장한다 */

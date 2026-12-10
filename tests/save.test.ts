@@ -31,8 +31,20 @@ describe("저장", () => {
     s.setItem(SAVE_KEY, JSON.stringify({ version: 1, state: { createdAt: 1 } }));
     expect(loadGame(s)).toBeNull();
     // 없는 장수가 편성에 있으면 망가진 저장
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 2, state: { ...newGame(1), formation: ["lubu", null, null] } }));
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 3, state: { ...newGame(1), formation: ["lubu", null, null] } }));
     expect(loadGame(s)).toBeNull();
+  });
+
+  it("2판 저장(식량만)은 식량을 살려 3판으로 옮긴다", () => {
+    const s = memory();
+    const v2 = { createdAt: 5, food: 123, owned: ["guanyu", "zhaoyun"], formation: ["guanyu", "zhaoyun", null], captured: ["sinya"] };
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 2, state: v2 }));
+    const got = loadGame(s, 1000)!;
+    expect(got.res.food).toBe(123);
+    expect(got.res.wood).toBeGreaterThanOrEqual(0);
+    expect(got.owned).toEqual(["guanyu", "zhaoyun"]);
+    expect(got.captured).toEqual(["sinya"]);
+    expect(got.buildings.farm).toEqual({ level: 1, since: 1000 });
   });
 
   it("지우면 다시 null", () => {

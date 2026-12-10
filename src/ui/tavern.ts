@@ -22,7 +22,7 @@ export function showTavern(onChange: () => void) {
 
   const draw = () => {
     const s = getState();
-    head.querySelector(".food")!.textContent = `식량 ${s.food}`;
+    head.querySelector(".food")!.textContent = `식량 ${s.res.food}`;
     list.replaceChildren();
     for (const id of TAVERN.guests) {
       const o = OFFICERS[id];

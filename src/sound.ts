@@ -47,3 +47,10 @@ export function playRecruit() {
   note(659, 0, 0.12);
   note(988, 0.1, 0.3);
 }
+
+/** 거두기: 짧고 가벼운 동전 소리 */
+export function playCollect() {
+  unlockAudio();
+  note(1175, 0, 0.08, "square", 0.06);
+  note(1568, 0.06, 0.18, "square", 0.06);
+}
