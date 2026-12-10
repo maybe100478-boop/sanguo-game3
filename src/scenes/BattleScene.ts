@@ -3,16 +3,19 @@ import { IMAGES, imagePath } from "../assets";
 import { facePortrait, loadCardArt } from "../cardArt";
 import { FACTIONS } from "../data/factions";
 import { GRADES } from "../data/grades";
+import { CASTLES, type CastleId } from "../data/home";
 import { OFFICERS, SINYA_BATTLE } from "../data/officers";
 import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
 import { simulateBattle, type BattleEvent, type BattleResult, type Unit } from "../rules/battle";
 import { battleLog, eventLines, OUTCOME_TEXT } from "../rules/battleLog";
+import { applyBattle } from "../rules/game";
+import { getState, setState } from "../store";
 import { intScale } from "../rules/pixel";
 import { playOutcome, unlockAudio } from "../sound";
 import { closePopup } from "../ui/popup";
 import { showLog } from "../ui/logPanel";
 import { showOfficerCard } from "../ui/officerCard";
-import { makeButton, type Button } from "./button";
+import { makeButton, onTap, type Button } from "./button";
 
 const SIZE = TILE * intScale(TILE, 140); // 64 × 2 = 128
 const COLUMN = { ally: 180, enemy: 540 } as const;
@@ -23,6 +26,9 @@ const BAR_W = 140;
 /** 한 번 불러오기에 실패한 그림은 다시 시도하지 않는다 (파일이 아직 없음) */
 const missing = new Set<string>();
 let runCounter = 0;
+
+/** 전투 열기: team = 출진 장수 id, castle = 공략할 성. 둘 다 없으면 시험용 신야 공략전 */
+export type BattleData = { seed?: number; speed?: number; team?: string[]; castle?: CastleId };
 
 type View = {
   unit: Unit;
@@ -45,13 +51,18 @@ export class BattleScene extends Phaser.Scene {
   private pending: (() => void) | null = null;
   private cutIn: Phaser.GameObjects.Container | null = null;
   private run = 0;
+  private setup: BattleData = {};
+  private title = SINYA_BATTLE.title;
 
   constructor() { super("battle"); }
 
-  init(data: { seed?: number; speed?: number }) {
+  init(data: BattleData) {
+    this.setup = data;
+    const castle = data.castle ? CASTLES[data.castle] : null;
+    this.title = castle?.title ?? SINYA_BATTLE.title;
     this.result = simulateBattle({
-      allies: SINYA_BATTLE.allies.map(id => OFFICERS[id]),
-      enemies: SINYA_BATTLE.enemies.map(id => OFFICERS[id]),
+      allies: (data.team ?? SINYA_BATTLE.allies).map(id => OFFICERS[id]),
+      enemies: (castle?.enemies ?? SINYA_BATTLE.enemies).map(id => OFFICERS[id]),
       seed: data.seed ?? 1
     });
     this.speed = data.speed ?? this.speed;
@@ -74,11 +85,12 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     const { width } = SCREEN;
-    this.add.text(width / 2, 60, SINYA_BATTLE.title, { fontFamily: FONT, fontSize: "48px", color: "#f3d98f" }).setOrigin(0.5);
+    const castle = this.setup.castle ? CASTLES[this.setup.castle] : null;
+    this.add.text(width / 2, 60, this.title, { fontFamily: FONT, fontSize: "48px", color: "#f3d98f" }).setOrigin(0.5);
     this.roundText = this.add.text(width / 2, 120, "", { fontFamily: FONT_PLAIN, fontSize: "28px", color: "#c9b994" }).setOrigin(0.5);
     this.add.text(width - 20, 20, `시드 ${this.result.seed}`, { fontFamily: FONT_PLAIN, fontSize: "18px", color: "#6f6250" }).setOrigin(1, 0);
     this.add.text(COLUMN.ally, 180, "우리 편", { fontFamily: FONT, fontSize: "28px", color: "#9fd3a8" }).setOrigin(0.5);
-    this.add.text(COLUMN.enemy, 180, "신야 수비군", { fontFamily: FONT, fontSize: "28px", color: "#a8bde8" }).setOrigin(0.5);
+    this.add.text(COLUMN.enemy, 180, `${castle?.name ?? "신야"} 수비군`, { fontFamily: FONT, fontSize: "28px", color: "#a8bde8" }).setOrigin(0.5);
 
     for (const unit of this.result.units) this.views.set(unit.id, this.makeUnit(unit));
 
@@ -115,7 +127,7 @@ export class BattleScene extends Phaser.Scene {
       body.add([box, name]);
       hitArea = box;
     }
-    hitArea.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
+    onTap(hitArea, () => showOfficerCard(unit));
     // 도트가 오기 전까지는 카드 일러스트가 있으면 얼굴을 둥글게 잘라 쓴다.
     // 두 번째 전투부터는 초상이 이미 있어서 바로 네모를 지우므로, 반드시 위의 setInteractive 뒤에 부른다.
     if (!this.textures.exists(unit.officer.art)) this.usePortrait(unit, body);
@@ -139,7 +151,7 @@ export class BattleScene extends Phaser.Scene {
         fontFamily: FONT, fontSize: "26px", color: "#ffffff", stroke: "#000000", strokeThickness: 5
       }).setOrigin(0.5, 0);
       body.add([img, name]);
-      img.setInteractive({ useHandCursor: true }).on("pointerup", () => showOfficerCard(unit));
+      onTap(img, () => showOfficerCard(unit));
     };
     if (this.textures.exists(key)) { apply(); return; }
     void loadCardArt(o.id).then(img => {
@@ -280,6 +292,18 @@ export class BattleScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: "130px", color, stroke: "#000000", strokeThickness: 10
     }).setOrigin(0.5).setDepth(20).setScale(0.3);
     this.tweens.add({ targets: banner, scale: 1, duration: 260, ease: "Back.easeOut" });
+    // 성 공략에서 이기면 점령 (다시 보기로 또 이겨도 한 번만)
+    const castle = this.setup.castle;
+    if (castle) {
+      const before = getState();
+      const after = applyBattle(before, castle, outcome);
+      if (after !== before) {
+        setState(after);
+        this.add.text(SCREEN.width / 2, 610, `${CASTLES[castle].name} 점령! 부대 +1`, {
+          fontFamily: FONT, fontSize: "52px", color: "#fff3c4", stroke: "#000000", strokeThickness: 8
+        }).setOrigin(0.5).setDepth(20);
+      }
+    }
     this.showEndButtons();
   }
 
@@ -306,12 +330,14 @@ export class BattleScene extends Phaser.Scene {
     this.buttons.push(
       makeButton(this, 128, y, 216, 100, "다시 보기", () => {
         unlockAudio();
-        this.scene.restart({ seed: this.result.seed, speed: this.speed });
+        this.scene.restart({ ...this.setup, seed: this.result.seed, speed: this.speed });
       }, 32),
       makeButton(this, 360, y, 216, 100, "로그 보기", () => {
-        showLog(`${SINYA_BATTLE.title} · ${OUTCOME_TEXT[this.result.outcome]}`, battleLog(this.result.events, this.result.units));
+        showLog(`${this.title} · ${OUTCOME_TEXT[this.result.outcome]}`, battleLog(this.result.events, this.result.units));
       }, 32),
-      makeButton(this, 592, y, 216, 100, "처음으로", () => this.scene.start("title"), 32)
+      this.setup.castle
+        ? makeButton(this, 592, y, 216, 100, "본거지로", () => this.scene.start("home"), 32)
+        : makeButton(this, 592, y, 216, 100, "처음으로", () => this.scene.start("title"), 32)
     );
   }
 }

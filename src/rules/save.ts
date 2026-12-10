@@ -1,7 +1,10 @@
-// 자동 저장 1칸의 틀. 게임 상태 모양이 정해지면 SaveState 와 isGoodState 를 채운다.
+// 자동 저장 1칸. 게임 상태(rules/game.ts)를 그대로 저장한다.
 // version 은 저장 형식 번호다. 형식이 바뀌면 숫자를 올리고 예전 저장을 옮긴다.
+// 1 → 2: 뼈대(createdAt 만) → 식량·장수·편성·점령 성. 1판 저장은 내용이 없어 새로 시작한다.
+import { isGameState, type GameState } from "./game";
+
 export const SAVE_KEY = "cheonha3-save";
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type Storage = {
   getItem(key: string): string | null;
@@ -9,17 +12,9 @@ export type Storage = {
   removeItem(key: string): void;
 };
 
-/** 저장할 게임 상태 (아직 뼈대라 최소한만) */
-export type SaveState = {
-  createdAt: number;
-};
-
-/** 읽어 온 상태가 멀쩡한지 확인한다. 상태에 항목이 늘면 여기서도 검사한다 */
-export function isGoodState(state: unknown): state is SaveState {
-  if (!state || typeof state !== "object") return false;
-  const { createdAt } = state as { createdAt?: unknown };
-  return typeof createdAt === "number" && Number.isFinite(createdAt);
-}
+export type SaveState = GameState;
+/** 읽어 온 상태가 멀쩡한지 확인한다 */
+export const isGoodState = isGameState;
 
 export function saveGame(storage: Storage, state: SaveState): boolean {
   try {

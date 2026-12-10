@@ -1,16 +1,18 @@
 // #ui 위에 띄우는 HTML 창 공용 틀. 바깥을 누르거나 닫기를 누르면 닫힌다.
-export function openPopup(content: HTMLElement): () => void {
+// onClose: 사람이 닫았을 때만 부른다 (다른 창으로 바뀔 때는 부르지 않는다)
+export function openPopup(content: HTMLElement, onClose?: () => void): () => void {
   const root = document.getElementById("ui")!;
   closePopup();
   const overlay = document.createElement("div");
   overlay.className = "overlay";
-  overlay.addEventListener("click", e => { if (e.target === overlay) closePopup(); });
-  const close = document.createElement("button");
-  close.type = "button";
-  close.className = "popup-close";
-  close.textContent = "닫기";
-  close.addEventListener("click", closePopup);
-  content.append(close);
+  const close = () => { closePopup(); onClose?.(); };
+  overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "popup-close";
+  button.textContent = onClose ? "돌아가기" : "닫기";
+  button.addEventListener("click", close);
+  content.append(button);
   overlay.append(content);
   root.append(overlay);
   return closePopup;

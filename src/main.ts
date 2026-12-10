@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import "./style.css";
 import { SCREEN } from "./data/screen";
 import { BattleScene } from "./scenes/BattleScene";
+import { HomeScene } from "./scenes/HomeScene";
 import { TitleScene } from "./scenes/TitleScene";
 
 // 720×1280 세로 화면을 기준으로 그리고, 휴대폰 화면에 맞춰 늘이거나 줄여 가운데에 놓는다.
@@ -14,7 +15,7 @@ const game = new Phaser.Game({
   height: SCREEN.height,
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [TitleScene, BattleScene]
+  scene: [TitleScene, HomeScene, BattleScene]
 });
 
 const params = new URLSearchParams(location.search);

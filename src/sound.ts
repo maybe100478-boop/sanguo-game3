@@ -40,3 +40,10 @@ export function playOutcome(outcome: Outcome) {
     [392, 311, 233].forEach((f, i) => note(f, i * 0.16, i === 2 ? 0.6 : 0.22, "sawtooth", 0.08));
   }
 }
+
+/** 등용: 짧게 두 번 올라가는 소리 */
+export function playRecruit() {
+  unlockAudio();
+  note(659, 0, 0.12);
+  note(988, 0.1, 0.3);
+}

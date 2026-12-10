@@ -1,6 +1,7 @@
 // 장수 데이터 (임시 값). 능력치는 1~100.
 import type { FactionId } from "./factions";
 import type { GradeId } from "./grades";
+import { CASTLES } from "./home";
 
 export type StatKey = "war" | "lead" | "def" | "int" | "spd";
 export type Stats = Record<StatKey, number>;
@@ -64,9 +65,9 @@ export const OFFICERS: Record<string, Officer> = {
   }
 };
 
-/** 임시 전투: 신야 공략전 */
+/** 시험용 신야 공략전 (주소 ?seed= 와 자동 시험에서 쓴다). 게임에서는 편성한 장수가 나간다 */
 export const SINYA_BATTLE = {
-  title: "신야 공략전",
+  title: CASTLES.sinya.title,
   allies: ["guanyu", "zhaoyun", "zhangfei"],
-  enemies: ["caocao", "xiahoudun", "xiahouyuan"]
+  enemies: [...CASTLES.sinya.enemies]
 };

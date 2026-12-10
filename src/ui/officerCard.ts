@@ -3,14 +3,16 @@ import { loadCardArt } from "../cardArt";
 import { ATTACK_TYPES, STAT_NAMES } from "../data/battle";
 import { FACTIONS } from "../data/factions";
 import { GRADES } from "../data/grades";
-import type { StatKey } from "../data/officers";
+import { OFFICERS, type StatKey } from "../data/officers";
 import type { Unit } from "../rules/battle";
 import { stat } from "../rules/battle";
 import { el, openPopup } from "./popup";
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-export function showOfficerCard(unit: Unit) {
+/** 전투 중 장수(보정치 포함) 또는 장수 id. onClose 가 있으면 닫을 때 그 창으로 돌아간다 */
+export function showOfficerCard(who: Unit | string, onClose?: () => void) {
+  const unit: Pick<Unit, "officer" | "bonus"> = typeof who === "string" ? { officer: OFFICERS[who], bonus: {} } : who;
   const o = unit.officer;
   const grade = GRADES[o.grade];
   const card = el("div", "card");
@@ -60,5 +62,5 @@ export function showOfficerCard(unit: Unit) {
   );
 
   card.append(art, head, stats, attack, skill);
-  openPopup(card);
+  openPopup(card, onClose);
 }

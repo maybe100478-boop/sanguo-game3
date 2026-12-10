@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newGame, recruit } from "../src/rules/game";
 import { clearSave, loadGame, saveGame, SAVE_KEY, type Storage } from "../src/rules/save";
 
 function memory(): Storage & { data: Map<string, string> } {
@@ -14,8 +15,9 @@ function memory(): Storage & { data: Map<string, string> } {
 describe("저장", () => {
   it("저장한 것을 그대로 읽는다", () => {
     const s = memory();
-    expect(saveGame(s, { createdAt: 123 })).toBe(true);
-    expect(loadGame(s)).toEqual({ createdAt: 123 });
+    const state = recruit(newGame(123), "zhaoyun");
+    expect(saveGame(s, state)).toBe(true);
+    expect(loadGame(s)).toEqual(state);
   });
 
   it("없거나 망가진 저장은 null", () => {
@@ -23,13 +25,19 @@ describe("저장", () => {
     expect(loadGame(s)).toBeNull();
     s.setItem(SAVE_KEY, "{망가짐");
     expect(loadGame(s)).toBeNull();
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 999, state: { createdAt: 1 } }));
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 999, state: newGame(1) }));
+    expect(loadGame(s)).toBeNull();
+    // 1판(뼈대) 저장은 새로 시작
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 1, state: { createdAt: 1 } }));
+    expect(loadGame(s)).toBeNull();
+    // 없는 장수가 편성에 있으면 망가진 저장
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 2, state: { ...newGame(1), formation: ["lubu", null, null] } }));
     expect(loadGame(s)).toBeNull();
   });
 
   it("지우면 다시 null", () => {
     const s = memory();
-    saveGame(s, { createdAt: 1 });
+    saveGame(s, newGame(1));
     clearSave(s);
     expect(loadGame(s)).toBeNull();
   });

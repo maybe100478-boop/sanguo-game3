@@ -43,7 +43,7 @@ export type BattleSetup = {
 };
 
 /** 명장 능력치 + 보정치 */
-export const stat = (u: Unit, key: StatKey) => u.officer.stats[key] + (u.bonus[key] ?? 0);
+export const stat = (u: Pick<Unit, "officer" | "bonus">, key: StatKey) => u.officer.stats[key] + (u.bonus[key] ?? 0);
 
 export const maxHpOf = (u: Pick<Unit, "officer" | "bonus">) =>
   BATTLE.hpBase + (u.officer.stats.lead + (u.bonus.lead ?? 0)) * BATTLE.hpPerLead;
