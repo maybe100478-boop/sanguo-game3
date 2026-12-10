@@ -49,7 +49,7 @@ export class HomeScene extends Phaser.Scene {
     const castles = s.captured.map(c => CASTLES[c].name).join(", ") || "없음";
     this.status.setText(`식량 ${s.food}   ·   부대 ${troops(s)}   ·   점령 ${castles}`);
     const names = s.formation.map(id => (id ? OFFICERS[id].name : "—"));
-    this.team.setText(`출전 명장: ${names.join(" · ")}`);
+    this.team.setText(`출전 장수: ${names.join(" · ")}`);
 
     this.sortie?.destroy();
     this.notice.setText("");

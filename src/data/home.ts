@@ -18,7 +18,7 @@ export const TAVERN = {
   cost: { myeongjang: 100, yongjang: 60, mujang: 40 } as Record<GradeId, number>
 };
 
-/** 편성 칸 수 = 전투에 나가는 명장 수. 칸 순서가 전투 화면 위·가운데·아래 */
+/** 편성 칸 수 = 전투에 나가는 장수 수 (등급 상관없음). 칸 순서가 전투 화면 위·가운데·아래 */
 export const FORMATION_SIZE = 3;
 
 /** 공략할 성 (지금은 신야 하나) */
