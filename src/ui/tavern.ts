@@ -3,7 +3,7 @@ import { TAVERN } from "../data/home";
 import { GRADES } from "../data/grades";
 import { OFFICERS } from "../data/officers";
 import { ATTACK_TYPES } from "../data/battle";
-import { canRecruit, recruit } from "../rules/game";
+import { canRecruit, recruit, recruitCost } from "../rules/game";
 import { playRecruit } from "../sound";
 import { getState, setState } from "../store";
 import { showOfficerCard } from "./officerCard";
@@ -16,7 +16,7 @@ export function showTavern(onChange: () => void) {
   const panel = el("div", "card panel");
   const head = el("div", "panel-head");
   head.append(el("h2", "", "주점"), el("span", "food", ""));
-  panel.append(head, el("p", "panel-note", `술잔을 기울이는 인재들이 있다. 등용 한 명에 식량 ${TAVERN.cost}.`));
+  panel.append(head, el("p", "panel-note", "술잔을 기울이는 인재들이 있다. 명장 100 · 용장 60 · 무장 40 식량으로 등용한다."));
   const list = el("div", "rows");
   panel.append(list);
 
@@ -34,7 +34,7 @@ export function showTavern(onChange: () => void) {
       const text = info.querySelector(".row-text")!;
       text.append(el("b", "", o.name), el("small", "", `${GRADES[o.grade].name} · ${ATTACK_TYPES[o.attack].name} · ${o.skill.name}`));
       info.addEventListener("click", () => showOfficerCard(id, () => showTavern(onChange)));
-      const btn = el("button", "row-btn", check === "ok" ? `등용 ${TAVERN.cost}` : REASON[check]);
+      const btn = el("button", "row-btn", check === "ok" ? `등용 ${recruitCost(id)}` : REASON[check]);
       btn.type = "button";
       btn.disabled = check !== "ok";
       btn.addEventListener("click", () => {

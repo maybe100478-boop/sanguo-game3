@@ -21,6 +21,9 @@ export function newGame(now: number): GameState {
   return { createdAt: now, food: START.food, owned: [...START.officers], formation, captured: [] };
 }
 
+/** 등용 비용 (등급에 따라) */
+export const recruitCost = (id: string) => TAVERN.cost[OFFICERS[id].grade];
+
 /** 부대 수 = 1 + 점령한 성 수 (기획서 3장) */
 export const troops = (s: GameState) => 1 + s.captured.length;
 
@@ -29,7 +32,7 @@ export type RecruitCheck = "ok" | "owned" | "food" | "absent";
 export function canRecruit(s: GameState, id: string): RecruitCheck {
   if (!TAVERN.guests.includes(id) || !OFFICERS[id]) return "absent";
   if (s.owned.includes(id)) return "owned";
-  if (s.food < TAVERN.cost) return "food";
+  if (s.food < recruitCost(id)) return "food";
   return "ok";
 }
 
@@ -39,7 +42,7 @@ export function recruit(s: GameState, id: string): GameState {
   const formation = [...s.formation];
   const empty = formation.indexOf(null);
   if (empty >= 0) formation[empty] = id;
-  return { ...s, food: s.food - TAVERN.cost, owned: [...s.owned, id], formation };
+  return { ...s, food: s.food - recruitCost(id), owned: [...s.owned, id], formation };
 }
 
 /** 편성: 장수를 누르면 빠지고, 빠져 있으면 첫 빈 칸에 들어간다 */

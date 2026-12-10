@@ -1,5 +1,6 @@
 // 카드 일러스트를 찾아 불러온다 (브라우저 전용). 한 번 찾은 결과는 기억한다.
 import { CARDS, cardCandidates } from "./assets";
+import { GEN_FACE, generatedArt } from "./genArt";
 
 const found = new Map<string, Promise<HTMLImageElement | null>>();
 
@@ -12,7 +13,7 @@ function tryLoad(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** 장수 id 의 카드 일러스트. 없으면 null */
+/** 장수 id 의 카드 일러스트. 파일이 없으면 코드로 그린 임시 그림 */
 export function loadCardArt(id: string): Promise<HTMLImageElement | null> {
   let p = found.get(id);
   if (!p) {
@@ -21,7 +22,7 @@ export function loadCardArt(id: string): Promise<HTMLImageElement | null> {
         const img = await tryLoad(url);
         if (img) return img;
       }
-      return null;
+      return generatedArt(id);
     })();
     found.set(id, p);
   }
@@ -33,7 +34,7 @@ export function loadCardArt(id: string): Promise<HTMLImageElement | null> {
  * diameter: 결과 크기(px), ring: 테두리 색
  */
 export function facePortrait(id: string, img: HTMLImageElement, diameter: number, ring: string, inner: string): HTMLCanvasElement {
-  const { face } = CARDS[id];
+  const face = CARDS[id]?.face ?? GEN_FACE;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = diameter;
   const ctx = canvas.getContext("2d")!;

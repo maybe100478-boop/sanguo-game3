@@ -62,6 +62,57 @@ export const OFFICERS: Record<string, Officer> = {
     id: "caocao", name: "조조", faction: "wei", grade: "myeongjang", art: "officer-caocao", attack: "magic",
     stats: { war: 70, lead: 96, def: 74, int: 92, spd: 68 },
     skill: { name: "패왕의 계", chance: 0.3, power: 0.8, target: "all", line: "천하의 흐름은 이미 내 손바닥 위에 있다.", desc: "적 전체에게 피해" }
+  },
+  // ---- 12-10 추가 10명 (그림 파일이 없으면 카드를 코드로 대충 그려 쓴다: genArt.ts) ----
+  zhugeliang: {
+    id: "zhugeliang", name: "제갈량", faction: "shu", grade: "myeongjang", art: "officer-zhugeliang", attack: "magic",
+    stats: { war: 38, lead: 92, def: 70, int: 100, spd: 72 },
+    skill: { name: "팔진도", chance: 0.3, power: 0.85, target: "all", line: "바람이 동남에서 불어올 때, 승부는 이미 끝났소.", desc: "적 전체에게 피해" }
+  },
+  machao: {
+    id: "machao", name: "마초", faction: "shu", grade: "myeongjang", art: "officer-machao", attack: "melee",
+    stats: { war: 97, lead: 86, def: 74, int: 44, spd: 86 },
+    skill: { name: "서량철기", chance: 0.3, power: 1.9, target: "one", line: "서량의 철기가 간다! 길을 비켜라!", desc: "적 한 명에게 큰 피해" }
+  },
+  huangzhong: {
+    id: "huangzhong", name: "황충", faction: "shu", grade: "myeongjang", art: "officer-huangzhong", attack: "ranged",
+    stats: { war: 93, lead: 88, def: 72, int: 62, spd: 66 },
+    skill: { name: "백보천양", chance: 0.3, power: 2.0, target: "one", line: "늙었다고 얕보지 마라. 활시위는 아직 팽팽하다.", desc: "적 한 명에게 큰 피해" }
+  },
+  lubu: {
+    id: "lubu", name: "여포", faction: "qun", grade: "myeongjang", art: "officer-lubu", attack: "melee",
+    stats: { war: 100, lead: 90, def: 80, int: 30, spd: 88 },
+    skill: { name: "방천화극", chance: 0.25, power: 0.9, target: "all", line: "사람 중엔 여포, 말 중엔 적토! 덤벼라!", desc: "적 전체에게 피해" }
+  },
+  zhouyu: {
+    id: "zhouyu", name: "주유", faction: "wu", grade: "myeongjang", art: "officer-zhouyu", attack: "magic",
+    stats: { war: 70, lead: 96, def: 72, int: 96, spd: 76 },
+    skill: { name: "적벽화공", chance: 0.3, power: 0.85, target: "all", line: "강동의 불길이 너희 배를 모두 삼킬 것이다.", desc: "적 전체에게 피해" }
+  },
+  ganning: {
+    id: "ganning", name: "감녕", faction: "wu", grade: "yongjang", art: "officer-ganning", attack: "melee",
+    stats: { war: 92, lead: 84, def: 70, int: 60, spd: 84 },
+    skill: { name: "백기야습", chance: 0.3, power: 1.8, target: "one", line: "방울 소리가 들렸다면, 이미 늦은 것이다.", desc: "적 한 명에게 큰 피해" }
+  },
+  weiyan: {
+    id: "weiyan", name: "위연", faction: "shu", grade: "yongjang", art: "officer-weiyan", attack: "melee",
+    stats: { war: 90, lead: 82, def: 72, int: 64, spd: 74 },
+    skill: { name: "자오곡 기습", chance: 0.25, power: 1.7, target: "one", line: "군사 오천만 주었어도 장안은 벌써 떨어졌을 것을!", desc: "적 한 명에게 큰 피해" }
+  },
+  guanping: {
+    id: "guanping", name: "관평", faction: "shu", grade: "yongjang", art: "officer-guanping", attack: "melee",
+    stats: { war: 82, lead: 76, def: 74, int: 66, spd: 70 },
+    skill: { name: "부자협공", chance: 0.25, power: 1.6, target: "one", line: "아버님의 칼끝을 제가 잇겠습니다!", desc: "적 한 명에게 큰 피해" }
+  },
+  zhoucang: {
+    id: "zhoucang", name: "주창", faction: "shu", grade: "yongjang", art: "officer-zhoucang", attack: "melee",
+    stats: { war: 84, lead: 68, def: 78, int: 40, spd: 68 },
+    skill: { name: "충의일격", chance: 0.25, power: 1.6, target: "one", line: "장군의 칼은 이 주창이 들겠소!", desc: "적 한 명에게 큰 피해" }
+  },
+  menghuo: {
+    id: "menghuo", name: "맹획", faction: "nanman", grade: "mujang", art: "officer-menghuo", attack: "melee",
+    stats: { war: 86, lead: 74, def: 82, int: 40, spd: 58 },
+    skill: { name: "맹수떼 돌격", chance: 0.25, power: 0.7, target: "all", line: "남만의 짐승들아, 모조리 짓밟아라!", desc: "적 전체에게 피해" }
   }
 };
 

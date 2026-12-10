@@ -1,3 +1,5 @@
+import type { GradeId } from "./grades";
+
 // 본거지·주점·편성 숫자 (임시 값). 뽑기 재화가 정해지기 전까지 등용은 식량으로 한다.
 export const START = {
   /** 처음 식량 */
@@ -7,10 +9,13 @@ export const START = {
 };
 
 export const TAVERN = {
-  /** 주점에 와 있는 장수 */
-  guests: ["zhaoyun", "zhangfei"],
-  /** 등용 비용 (식량) */
-  cost: 100
+  /** 주점에 와 있는 장수 (보이는 순서) */
+  guests: [
+    "zhaoyun", "zhangfei", "zhugeliang", "machao", "huangzhong", "lubu", "zhouyu",
+    "ganning", "weiyan", "guanping", "zhoucang", "menghuo"
+  ],
+  /** 등급별 등용 비용 (식량) */
+  cost: { myeongjang: 100, yongjang: 60, mujang: 40 } as Record<GradeId, number>
 };
 
 /** 편성 칸 수 = 전투에 나가는 명장 수. 칸 순서가 전투 화면 위·가운데·아래 */
