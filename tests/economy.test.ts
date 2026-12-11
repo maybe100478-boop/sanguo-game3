@@ -1,70 +1,113 @@
 import { describe, expect, it } from "vitest";
-import { BUILDINGS, ECONOMY, START_RESOURCES } from "../src/data/economy";
-import { capOf, pending, upgradeCost } from "../src/rules/economy";
-import { applyBattle, collectAll, collectFrom, homeLevelOf, newGame, upgradeBuilding } from "../src/rules/game";
+import { ACTION, HOME, OFFICE, SITE, START_RESOURCES } from "../src/data/economy";
+import { CASTLES, START } from "../src/data/home";
+import { dateOf, monthlyIncome } from "../src/rules/economy";
+import {
+  canAttack, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
+  upgradeHome, upgradeOffice, upgradeSite, type GameState
+} from "../src/rules/game";
 
-const MIN = 60_000;
+const rich = (s: GameState): GameState => ({ ...s, res: { food: 999, wood: 999, stone: 999, iron: 999 } });
+const buildAll = (s: GameState) => upgradeSite(upgradeSite(upgradeSite(upgradeSite(s, "farm"), "lumber"), "quarry"), "mine");
 
-describe("본거지 자원 캐기", () => {
-  it("처음엔 건물 4개 모두 1레벨, 본거지 1레벨", () => {
+describe("턴과 행동력", () => {
+  it("처음: 190년 1월, 행동력 가득, 자원지는 비어 있고 자원 0", () => {
     const s = newGame(0);
-    expect(Object.values(s.buildings).map(b => b.level)).toEqual([1, 1, 1, 1]);
-    expect(homeLevelOf(s)).toBe(1);
+    expect(dateOf(s.turn).text).toBe("190년 1월");
+    expect(s.ap).toBe(ACTION.max);
+    expect(Object.values(s.sites)).toEqual([0, 0, 0, 0]);
     expect(s.res).toEqual(START_RESOURCES);
+    expect(monthlyIncome(s.sites)).toEqual({ food: 0, wood: 0, stone: 0, iron: 0 });
   });
 
-  it("시간이 지나면 쌓이고, 거두면 자원에 들어간다", () => {
+  it("12달이 지나면 해가 바뀐다", () => {
+    expect(dateOf(11).text).toBe("190년 12월");
+    expect(dateOf(12).text).toBe("191년 1월");
+  });
+
+  it("턴 종료: 한 달 지나고, 자원이 들어오고, 행동력이 다시 찬다", () => {
+    const s = { ...buildAll(newGame(0)), ap: 3 };
+    const t = endTurn(s);
+    expect(t.turn).toBe(1);
+    expect(t.ap).toBe(ACTION.max);
+    expect(t.res).toEqual({ food: 1, wood: 1, stone: 1, iron: 1 });
+  });
+
+  it("행동력이 모자라면 못 한다", () => {
+    const s = { ...rich(buildAll(newGame(0))), ap: ACTION.cost.upgradeSite - 1 };
+    expect(canUpgradeSite(s, "farm")).toBe("ap");
+    expect(upgradeSite(s, "farm")).toBe(s);
+  });
+});
+
+describe("자원지 (튜토리얼 포함)", () => {
+  it("처음 짓기(1레벨)는 무료: 자원도 행동력도 안 든다", () => {
     const s = newGame(0);
-    expect(pending("farm", s.buildings.farm, 10 * MIN)).toBe(BUILDINGS.farm.rate * 10);
-    const t = collectFrom(s, "farm", 10 * MIN);
-    expect(t.res.food).toBe(START_RESOURCES.food + BUILDINGS.farm.rate * 10);
-    expect(pending("farm", t.buildings.farm, 10 * MIN)).toBe(0);
-    // 아직 안 쌓였으면 그대로
-    expect(collectFrom(t, "farm", 10 * MIN)).toBe(t);
+    expect(needsFirstBuild(s)).toBe(true);
+    const t = upgradeSite(s, "farm");
+    expect(t.sites.farm).toBe(1);
+    expect(t.res).toEqual(s.res);
+    expect(t.ap).toBe(s.ap);
+    expect(needsFirstBuild(buildAll(s))).toBe(false);
   });
 
-  it("조각 시간은 버리지 않는다", () => {
-    const s = newGame(0);
-    // 광산 1분에 3개 → 0.5분이면 1개, 남은 1/6분은 다음에 이어진다
-    const t = collectFrom(s, "mine", 0.5 * MIN);
-    expect(t.res.iron).toBe(1);
-    const u = collectFrom(t, "mine", 1 * MIN);
-    expect(u.res.iron).toBe(3);
+  it("2레벨부터는 모은 자원과 행동력으로. 레벨만큼 매달 들어온다", () => {
+    const s = buildAll(newGame(0));
+    expect(canUpgradeSite(s, "farm")).toBe("res"); // 자원 0
+    const t = upgradeSite(rich(s), "farm");
+    expect(t.sites.farm).toBe(2);
+    expect(t.res.food).toBe(999 - SITE.cost[2].food);
+    expect(t.ap).toBe(ACTION.max - ACTION.cost.upgradeSite);
+    expect(monthlyIncome(t.sites).food).toBe(2);
   });
 
-  it("창고 한도에서 멈춘다 (오래 비워도 한도까지만)", () => {
-    const s = newGame(0);
-    const day = 24 * 60 * MIN;
-    expect(pending("lumber", s.buildings.lumber, day)).toBe(capOf("lumber", 1));
-    expect(capOf("lumber", 1)).toBe(BUILDINGS.lumber.rate * ECONOMY.capMinutes);
-    const all = collectAll(s, day);
-    expect(all.res.wood).toBe(START_RESOURCES.wood + capOf("lumber", 1));
-    expect(all.res.stone).toBe(START_RESOURCES.stone + capOf("quarry", 1));
+  it("본거지 자원지는 3레벨까지", () => {
+    let s = rich(buildAll(newGame(0)));
+    s = upgradeSite(upgradeSite(s, "farm"), "farm");
+    expect(s.sites.farm).toBe(SITE.maxLevel);
+    expect(canUpgradeSite({ ...s, ap: ACTION.max }, "farm")).toBe("max");
   });
 
-  it("건물은 본거지 레벨까지만 올린다. 성을 먹으면 본거지가 큰다", () => {
-    const rich = { ...newGame(0), res: { food: 0, wood: 9999, stone: 9999, iron: 9999 } };
-    expect(upgradeBuilding(rich, "farm", 0)).toBe(rich); // 본거지 1레벨이라 안 됨
-    const won = applyBattle(rich, "sinya", "win");
-    expect(homeLevelOf(won)).toBe(2);
-    const up = upgradeBuilding(won, "farm", 0);
-    expect(up.buildings.farm.level).toBe(2);
-    const cost = upgradeCost(1);
-    expect(up.res.wood).toBe(9999 - cost.wood);
-    expect(up.res.iron).toBe(9999 - cost.iron);
-    // 2레벨은 2배로 쌓인다
-    expect(pending("farm", up.buildings.farm, MIN)).toBe(BUILDINGS.farm.rate * 2);
-    expect(upgradeBuilding(up, "farm", 0)).toBe(up); // 본거지 2레벨이라 더는 안 됨
+  it("1레벨이면 몇 달 모아야 관청을 올릴 수 있다", () => {
+    let s = buildAll(newGame(0));
+    let months = 0;
+    while (canUpgradeOffice(s) !== "ok") { s = endTurn(s); months++; }
+    expect(months).toBe(OFFICE.cost[2].food); // 한 달에 1씩
+  });
+});
+
+describe("관청과 본거지", () => {
+  it("관청은 3레벨까지, 자원과 행동력이 든다", () => {
+    let s = rich(newGame(0));
+    s = upgradeOffice(s);
+    expect(s.office).toBe(2);
+    expect(s.res.wood).toBe(999 - OFFICE.cost[2].wood);
+    s = upgradeOffice({ ...s, ap: ACTION.max });
+    expect(s.office).toBe(OFFICE.maxLevel);
+    expect(canUpgradeOffice({ ...s, ap: ACTION.max })).toBe("max");
   });
 
-  it("자원이 모자라면 못 올린다", () => {
-    const poor = applyBattle(newGame(0), "sinya", "win"); // 철광석 0
-    expect(upgradeBuilding(poor, "farm", 0)).toBe(poor);
+  it("관청이 3레벨이어야 본거지를 올린다. 올리면 명성도 오른다", () => {
+    let s = rich(newGame(0));
+    expect(canUpgradeHome(s)).toBe("office");
+    s = { ...s, office: OFFICE.maxLevel };
+    const t = upgradeHome(s);
+    expect(t.home).toBe(2);
+    expect(t.fame).toBe(START.fame + 2 * 25);
   });
 
-  it("올리기 전에 쌓인 것은 먼저 거둔다", () => {
-    const s = applyBattle({ ...newGame(0), res: { food: 0, wood: 9999, stone: 9999, iron: 9999 } }, "sinya", "win");
-    const up = upgradeBuilding(s, "farm", 10 * MIN);
-    expect(up.res.food).toBe(BUILDINGS.farm.rate * 10);
+  it("본거지 3레벨이면 부대 2개 → 신야를 공략할 수 있다", () => {
+    let s = { ...rich(newGame(0)), office: OFFICE.maxLevel };
+    expect(troops(s)).toBe(1);
+    expect(canAttack(s, "sinya")).toBe("troops");
+    s = upgradeHome(s);
+    s = upgradeHome({ ...s, ap: ACTION.max });
+    expect(s.home).toBe(HOME.maxLevel);
+    expect(troops(s)).toBe(2);
+    s = { ...s, ap: ACTION.max };
+    expect(canAttack(s, "sinya")).toBe("ok");
+    expect(CASTLES.sinya.troops).toBe(2);
+    const out = sortie(s, "sinya");
+    expect(out.ap).toBe(ACTION.max - ACTION.cost.sortie);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addOfficer, fameFromCaptures, newGame } from "../src/rules/game";
+import { CASTLES } from "../src/data/home";
+import { addOfficer, newGame } from "../src/rules/game";
 import { START } from "../src/data/home";
 import { clearSave, loadGame, saveGame, SAVE_KEY, type Storage } from "../src/rules/save";
 
@@ -32,40 +33,35 @@ describe("저장", () => {
     s.setItem(SAVE_KEY, JSON.stringify({ version: 1, state: { createdAt: 1 } }));
     expect(loadGame(s)).toBeNull();
     // 없는 장수가 편성에 있으면 망가진 저장
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 4, state: { ...newGame(1), formation: ["lubu", null, null] } }));
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 6, state: { ...newGame(1), formation: ["lubu", null, null] } }));
     expect(loadGame(s)).toBeNull();
   });
 
-  it("2판 저장(식량만)은 식량을 살려 3판으로 옮긴다", () => {
+  it("예전 저장(2~5판)은 장수·편성·점령·금화·명성을 살리고 내정은 새로 시작한다", () => {
     const s = memory();
-    const v2 = { createdAt: 5, food: 123, owned: ["guanyu", "zhaoyun"], formation: ["guanyu", "zhaoyun", null], captured: ["sinya"] };
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 2, state: v2 }));
+    const v5 = {
+      createdAt: 5, res: { food: 900, wood: 900, stone: 900, iron: 900 },
+      buildings: { farm: { level: 2, since: 0 } }, gold: 70, fame: 300, shards: { zhaoyun: 2 },
+      owned: ["guanyu", "zhaoyun"], formation: ["guanyu", "zhaoyun", null], captured: ["sinya"]
+    };
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 5, state: v5 }));
     const got = loadGame(s, 1000)!;
-    expect(got.res.food).toBe(123);
-    expect(got.res.wood).toBeGreaterThanOrEqual(0);
     expect(got.owned).toEqual(["guanyu", "zhaoyun"]);
+    expect(got.formation).toEqual(["guanyu", "zhaoyun", null]);
     expect(got.captured).toEqual(["sinya"]);
-    expect(got.buildings.farm).toEqual({ level: 1, since: 1000 });
-    expect(got.gold).toBe(START.gold);
-    expect(got.fame).toBe(START.fame + fameFromCaptures(["sinya"])); // 신야 점령분 명성을 채운다
+    expect(got.gold).toBe(70);
+    expect(got.fame).toBe(300);
+    expect(got.shards).toEqual({ zhaoyun: 2 });
+    expect(got.res).toEqual({ food: 0, wood: 0, stone: 0, iron: 0 });
+    expect(got.turn).toBe(0);
   });
 
-  it("4판 저장(점령해도 명성이 안 오르던 때)은 점령한 성만큼 명성을 채운다", () => {
+  it("4판까지는 점령분 명성을 채워 준다", () => {
     const s = memory();
-    const v4 = { ...newGame(1), captured: ["sinya"], fame: 100 };
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 4, state: v4 }));
-    expect(loadGame(s)!.fame).toBe(100 + fameFromCaptures(["sinya"]));
-  });
-
-  it("3판 저장(금화·명성 없음)은 처음 값을 붙여 4판으로 옮긴다", () => {
-    const s = memory();
-    const { gold: _g, fame: _f, shards: _s, ...v3 } = addOfficer(newGame(9), "lubu");
-    s.setItem(SAVE_KEY, JSON.stringify({ version: 3, state: v3 }));
-    const got = loadGame(s)!;
-    expect(got.owned).toEqual(["guanyu", "lubu"]);
-    expect(got.gold).toBe(START.gold);
-    expect(got.fame).toBe(START.fame);
-    expect(got.shards).toEqual({});
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 4, state: { ...newGame(1), captured: ["sinya"], fame: 100 } }));
+    expect(loadGame(s)!.fame).toBe(100 + CASTLES.sinya.fame);
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 2, state: { createdAt: 5, food: 1, owned: ["guanyu"], formation: ["guanyu", null, null], captured: [] } }));
+    expect(loadGame(s)!.fame).toBe(START.fame);
   });
 
   it("지우면 다시 null", () => {

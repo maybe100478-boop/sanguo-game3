@@ -25,16 +25,15 @@ export const TAVERN = {
 };
 
 /**
- * 명성에 따라 가질 수 있는 성 수 (사용자 12-11: 명성이 모여야 다음 성을 공략할 수 있다).
- * 위에서부터 보고, 명성이 fame 이상이면 castles 개까지.
- */
-/**
  * 명성 올리기 (사용자 12-11): 성을 점령할 때, 그리고 본거지 레벨이 오를 때.
- * 본거지 레벨이 오르면 "새 레벨 × homeLevelFame" 만큼 (2레벨 +50, 3레벨 +75 …).
- * 지금 본거지 레벨은 점령으로만 오르므로, 성 하나를 먹을 때 오르는 명성이 다음 FAME_LIMITS 에 닿게 맞춘다.
+ * 본거지 레벨이 오르면 "새 레벨 × homeLevelFame" 만큼 (2레벨 +50, 3레벨 +75).
  */
 export const FAME_GAIN = { homeLevelFame: 25 };
 
+/**
+ * 명성에 따라 가질 수 있는 성 수 (사용자 12-11: 명성이 모여야 다음 성을 공략할 수 있다).
+ * 위에서부터 보고, 명성이 fame 이상이면 castles 개까지.
+ */
 export const FAME_LIMITS = [
   { fame: 0, castles: 1 },
   { fame: 300, castles: 2 },
@@ -46,10 +45,13 @@ export const FAME_LIMITS = [
 /** 편성 칸 수 = 전투에 나가는 장수 수 (등급 상관없음). 칸 순서가 전투 화면 위·가운데·아래 */
 export const FORMATION_SIZE = 3;
 
-/** 공략할 성 (지금은 신야 하나) */
+/**
+ * 공략할 성 (지금은 신야 하나).
+ * fame: 처음 점령했을 때 오르는 명성 (큰 성일수록 크게)
+ * troops: 공략하려면 필요한 부대 수 (사용자 12-11: 바로 옆 작은 성도 부대가 2개여야 공략할 수 있다)
+ */
 export const CASTLES = {
-  /** fame: 처음 점령했을 때 오르는 명성 (큰 성일수록 크게) */
-  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150 }
+  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150, troops: 2 }
 } as const;
 
 export type CastleId = keyof typeof CASTLES;

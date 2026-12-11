@@ -4,10 +4,11 @@
 // 2 → 3: 식량 하나 → 자원 4종 + 자원 건물. 2판 저장은 식량을 살려서 옮긴다.
 // 3 → 4: 금화·명성·기억 조각 추가. 3판 저장은 처음 값을 붙여 옮긴다.
 // 4 → 5: 점령하면 명성이 오르게 됨. 4판 저장은 이미 점령한 성만큼 명성을 채운다.
-import { fromV2, fromV3, fromV4, isGameState, type GameState } from "./game";
+// 5 → 6: 실제 시간 → 턴(한 달) 내정, 행동력. 2~5판 저장은 장수·편성·점령·금화·명성만 살리고 내정은 새로 시작.
+import { fromOld, isGameState, type GameState } from "./game";
 
 export const SAVE_KEY = "cheonha3-save";
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type Storage = {
   getItem(key: string): string | null;
@@ -34,9 +35,7 @@ export function loadGame(storage: Storage, now = Date.now()): SaveState | null {
   try { raw = JSON.parse(storage.getItem(SAVE_KEY) ?? "null"); } catch { return null; }
   if (!raw || typeof raw !== "object") return null;
   const { version, state } = raw as { version?: unknown; state?: unknown };
-  if (version === 2) return fromV2(state, now);
-  if (version === 3) return fromV3(state);
-  if (version === 4) return fromV4(state);
+  if (typeof version === "number" && version >= 2 && version < SAVE_VERSION) return fromOld(state, now, version);
   if (version !== SAVE_VERSION || !isGoodState(state)) return null;
   return state;
 }

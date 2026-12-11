@@ -1,4 +1,5 @@
-// 본거지 자원·건물 숫자 (임시 값, 기획서 14장 "4자원 생산량과 레벨업 비용"이 정해지면 여기만 고친다).
+// 본거지 내정 숫자 (사용자 12-11 설명, 숫자는 임시). 한 턴 = 한 달.
+// 흐름: 자원지에 건물 짓기 → 매달 자원 → 자원지·관청 레벨업 → 관청 3레벨이면 본거지 레벨업 → 본거지 3레벨이면 부대 2개
 export const RESOURCES = {
   food: { name: "식량", mark: "食" },
   wood: { name: "목재", mark: "木" },
@@ -10,31 +11,70 @@ export type ResourceId = keyof typeof RESOURCES;
 export type Resources = Record<ResourceId, number>;
 export const RESOURCE_IDS = Object.keys(RESOURCES) as ResourceId[];
 
-/** 처음 가진 자원 */
-export const START_RESOURCES: Resources = { food: 300, wood: 100, stone: 60, iron: 0 };
+/** 같은 양을 4종 모두 */
+const each = (n: number): Resources => ({ food: n, wood: n, stone: n, iron: n });
 
-/** 자원 건물. rate = 1레벨일 때 1분에 쌓이는 양 (레벨만큼 곱한다) */
-export const BUILDINGS = {
-  farm:   { name: "경작지", makes: "food",  rate: 10 },
-  lumber: { name: "목공소", makes: "wood",  rate: 6 },
-  quarry: { name: "채석장", makes: "stone", rate: 4 },
-  mine:   { name: "광산",   makes: "iron",  rate: 3 }
-} as const satisfies Record<string, { name: string; makes: ResourceId; rate: number }>;
+/** 처음 가진 자원 (자원지에 건물이 없어서 처음엔 아무것도 안 들어온다) */
+export const START_RESOURCES: Resources = each(0);
 
-export type BuildingId = keyof typeof BUILDINGS;
-export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
+/** 자원지 4곳. 건물이 있어야 매달 자원이 들어온다 (레벨만큼) */
+export const SITES = {
+  farm:   { name: "경작지", makes: "food" },
+  lumber: { name: "목공소", makes: "wood" },
+  quarry: { name: "채석장", makes: "stone" },
+  mine:   { name: "광산",   makes: "iron" }
+} as const satisfies Record<string, { name: string; makes: ResourceId }>;
 
-export const ECONOMY = {
-  /** 거두지 않고 두면 최대 몇 분어치까지 쌓이나 (창고 한도) */
-  capMinutes: 120,
-  /** 건물·본거지 최고 레벨 (기획서 4장: 본거지는 5레벨까지) */
-  maxLevel: 5,
-  /** 건물 레벨 올리기 비용: 지금 레벨 × 아래 값 */
-  upgradeCost: { food: 0, wood: 120, stone: 80, iron: 30 } as Resources
+export type SiteId = keyof typeof SITES;
+export const SITE_IDS = Object.keys(SITES) as SiteId[];
+
+export const SITE = {
+  /** 본거지에서 자원지 최고 레벨 */
+  maxLevel: 3,
+  /** 레벨 1당 한 달에 들어오는 양 */
+  incomePerLevel: 1,
+  /** 이 레벨로 올리는 비용. 1레벨(처음 짓기)은 튜토리얼이라 무료 */
+  cost: { 1: each(0), 2: each(3), 3: each(6) } as Record<number, Resources>
 };
 
-/** 금화 바꾸기 (사용자 12-11): 자원 4종을 한 묶음씩 내고 금화를 받는다. 금화는 주점 뽑기에 쓴다 */
+/** 관청: 레벨을 3까지 채워야 본거지 레벨을 올릴 수 있다 */
+export const OFFICE = {
+  name: "관청",
+  start: 1,
+  maxLevel: 3,
+  /** 이 레벨로 올리는 비용 (사용자 예: 각 자원 5씩) */
+  cost: { 2: each(5), 3: each(10) } as Record<number, Resources>
+};
+
+/** 본거지 레벨: 3레벨이면 부대를 2개 만들 수 있다 */
+export const HOME = {
+  start: 1,
+  maxLevel: 3,
+  /** 이 레벨로 올리는 비용 (관청이 최고 레벨이어야 한다) */
+  cost: { 2: each(12), 3: each(20) } as Record<number, Resources>,
+  /** 이 레벨이면 부대 2개 */
+  twoTroopsAt: 3
+};
+
+/** 행동력: 행동마다 든다. 턴이 끝나면 다시 꽉 찬다 */
+export const ACTION = {
+  max: 1000,
+  cost: {
+    buildSite: 0,       // 처음 짓기 (튜토리얼, 무료)
+    upgradeSite: 200,
+    upgradeOffice: 300,
+    upgradeHome: 400,
+    draw: 100,          // 주점 뽑기 한 번
+    exchange: 50,       // 금화 바꾸기
+    sortie: 300         // 출진
+  }
+};
+
+/** 금화 바꾸기: 자원 4종을 한 묶음씩 내고 금화를 받는다. 금화는 주점 뽑기에 쓴다 */
 export const EXCHANGE = {
-  cost: { food: 100, wood: 60, stone: 40, iron: 20 } as Resources,
+  cost: each(3),
   gold: 10
 };
+
+/** 게임 시작 날짜 (한 턴 = 한 달) */
+export const CALENDAR = { startYear: 190, startMonth: 1 };

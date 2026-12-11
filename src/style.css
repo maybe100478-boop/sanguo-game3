@@ -141,3 +141,9 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .panel-note.small { font-size: 0.75em; font-family: sans-serif; }
 @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .draw-result.shown { animation: none; } }
+
+/* ---------- 턴 종료 창, 내정 안내 ---------- */
+.confirm h2 { text-align: center; }
+.confirm p { margin: 0; line-height: 1.6; }
+.panel-note.tip { padding: 0.5em 0.7em; background: #3a2c1a; border-left: 0.3em solid #f3d98f; border-radius: 0.3em; color: #f1e4c8; }
+.panel h3 { margin: 0.6em 0 0; }

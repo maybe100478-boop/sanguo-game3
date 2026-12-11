@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { EXCHANGE, START_RESOURCES } from "../src/data/economy";
+import { ACTION, EXCHANGE, START_RESOURCES } from "../src/data/economy";
 import { CASTLES, FAME_GAIN, FAME_LIMITS, START, TAVERN } from "../src/data/home";
 import { OFFICERS } from "../src/data/officers";
 import {
-  addOfficer, applyBattle, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForCapture, fameForNext,
+  addOfficer, applyBattle, canDraw, canExchange, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForNext,
   newGame, sortieTeam, toggleFormation, troops
 } from "../src/rules/game";
 import { makeRandom } from "../src/rules/random";
@@ -34,6 +34,7 @@ describe("본거지: 뽑기·편성·점령", () => {
     expect(r.id).toBe(TAVERN.guests[0]);
     expect(r.isNew).toBe(true);
     expect(r.state.gold).toBe(START.gold - TAVERN.drawCost);
+    expect(r.state.ap).toBe(ACTION.max - ACTION.cost.draw);
     expect(r.state.formation).toEqual(["guanyu", r.id, null]);
   });
 
@@ -47,6 +48,7 @@ describe("본거지: 뽑기·편성·점령", () => {
 
   it("금화가 모자라면 못 뽑는다", () => {
     expect(drawOfficer({ ...newGame(0), gold: TAVERN.drawCost - 1 }, fixed(0))).toBeNull();
+    expect(canDraw({ ...newGame(0), ap: ACTION.cost.draw - 1 })).toBe("ap");
   });
 
   it("많이 뽑으면 확률 표와 비슷하게 나온다", () => {
@@ -54,7 +56,7 @@ describe("본거지: 뽑기·편성·점령", () => {
     const count = new Map<string, number>();
     let s = { ...newGame(0), gold: TAVERN.drawCost * 20000 };
     for (let i = 0; i < 20000; i++) {
-      const r = drawOfficer(s, rand)!;
+      const r = drawOfficer({ ...s, ap: ACTION.max }, rand)!;
       s = r.state;
       count.set(r.id, (count.get(r.id) ?? 0) + 1);
     }
@@ -67,7 +69,9 @@ describe("본거지: 뽑기·편성·점령", () => {
     const t = exchange(rich);
     expect(t.gold).toBe(rich.gold + EXCHANGE.gold);
     expect(t.res.iron).toBe(1000 - EXCHANGE.cost.iron);
-    expect(exchange(s)).toBe(s); // 처음엔 철광석 0
+    expect(exchange(s)).toBe(s); // 처음엔 자원 0
+    expect(canExchange({ ...rich, ap: 0 })).toBe("ap");
+    expect(t.ap).toBe(ACTION.max - ACTION.cost.exchange);
   });
 
   it("편성: 누르면 빠지고 다시 누르면 첫 빈 칸에", () => {
@@ -83,7 +87,7 @@ describe("본거지: 뽑기·편성·점령", () => {
   });
 
   it("이기면 신야 점령, 부대 +1. 지거나 비기면 그대로", () => {
-    const s = newGame(0);
+    const s = newGame(0); // 본거지 1레벨: 부대 1개
     expect(applyBattle(s, "sinya", "lose")).toBe(s);
     expect(applyBattle(s, "sinya", "draw")).toBe(s);
     const won = applyBattle(s, "sinya", "win");
@@ -105,21 +109,17 @@ describe("명성", () => {
     expect(canTakeMoreCastles(newGame(0))).toBe(true);
   });
 
-  it("성을 점령하면 성 명성 + 본거지 레벨 보너스만큼 명성이 오른다", () => {
+  it("성을 점령하면 그 성의 명성만큼 오른다 (한 번만)", () => {
     const s = newGame(0);
     const won = applyBattle(s, "sinya", "win");
-    // 신야 150 + 본거지 2레벨 (2 × 25)
-    expect(won.fame).toBe(START.fame + CASTLES.sinya.fame + 2 * FAME_GAIN.homeLevelFame);
-    expect(fameForCapture(0, "sinya")).toBe(won.fame - START.fame);
-    // 지거나 다시 이겨도 더 오르지 않는다
+    expect(won.fame).toBe(START.fame + CASTLES.sinya.fame);
     expect(applyBattle(won, "sinya", "win").fame).toBe(won.fame);
     expect(applyBattle(s, "sinya", "lose").fame).toBe(START.fame);
   });
 
-  it("신야를 먹으면 성을 2개 가질 명성이 된다 (막히지 않게)", () => {
-    const won = applyBattle(newGame(0), "sinya", "win");
-    expect(castleLimit(won.fame)).toBeGreaterThanOrEqual(2);
-    expect(canTakeMoreCastles(won)).toBe(true);
+  it("본거지 3레벨(명성 +125)에 신야(+150)까지 먹으면 성 2개를 가질 명성이 된다", () => {
+    const fame = START.fame + 2 * FAME_GAIN.homeLevelFame + 3 * FAME_GAIN.homeLevelFame + CASTLES.sinya.fame;
+    expect(castleLimit(fame)).toBeGreaterThanOrEqual(2);
   });
 
   it("명성이 모자라면 더 공략할 수 없다", () => {
