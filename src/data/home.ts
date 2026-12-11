@@ -15,7 +15,8 @@ export const TAVERN = {
   /** 뽑기에서 나올 수 있는 장수 (보이는 순서) */
   guests: [
     "zhaoyun", "zhangfei", "zhugeliang", "machao", "huangzhong", "lubu", "zhouyu",
-    "ganning", "weiyan", "guanping", "zhoucang", "menghuo"
+    "sunce", "sunquan", "luxun", "dianwei", "xuchu",
+    "ganning", "weiyan", "guanping", "zhoucang", "caoren", "menghuo"
   ],
   /** 뽑기 한 번 금화 */
   drawCost: 10,

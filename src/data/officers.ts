@@ -113,6 +113,37 @@ export const OFFICERS: Record<string, Officer> = {
     id: "menghuo", name: "맹획", faction: "nanman", grade: "mujang", art: "officer-menghuo", attack: "melee",
     stats: { war: 86, lead: 74, def: 82, int: 40, spd: 58 },
     skill: { name: "맹수떼 돌격", chance: 0.25, power: 0.7, target: "all", line: "남만의 짐승들아, 모조리 짓밟아라!", desc: "적 전체에게 피해" }
+  },
+  // ---- 12-11 추가 6명 (사용자 지시) ----
+  dianwei: {
+    id: "dianwei", name: "전위", faction: "wei", grade: "myeongjang", art: "officer-dianwei", attack: "melee",
+    stats: { war: 95, lead: 60, def: 86, int: 35, spd: 66 },
+    skill: { name: "쌍철극", chance: 0.3, power: 1.9, target: "one", line: "주공의 막사엔 한 걸음도 들이지 않겠다!", desc: "적 한 명에게 큰 피해" }
+  },
+  xuchu: {
+    id: "xuchu", name: "허저", faction: "wei", grade: "myeongjang", art: "officer-xuchu", attack: "melee",
+    stats: { war: 96, lead: 64, def: 84, int: 36, spd: 62 },
+    skill: { name: "호치 맹격", chance: 0.3, power: 1.9, target: "one", line: "범 같은 미치광이라 불러도 좋다. 덤벼라!", desc: "적 한 명에게 큰 피해" }
+  },
+  caoren: {
+    id: "caoren", name: "조인", faction: "wei", grade: "yongjang", art: "officer-caoren", attack: "melee",
+    stats: { war: 86, lead: 88, def: 92, int: 60, spd: 56 },
+    skill: { name: "철벽수성", chance: 0.25, power: 1.5, target: "one", line: "이 성문은 내 등 뒤에 있다. 지나가려면 나를 넘어라.", desc: "적 한 명에게 피해" }
+  },
+  sunquan: {
+    id: "sunquan", name: "손권", faction: "wu", grade: "myeongjang", art: "officer-sunquan", attack: "ranged",
+    stats: { war: 67, lead: 92, def: 76, int: 86, spd: 70 },
+    skill: { name: "강동의 주인", chance: 0.3, power: 0.75, target: "all", line: "강동의 백성과 장수들이 모두 나의 칼이다.", desc: "적 전체에게 피해" }
+  },
+  sunce: {
+    id: "sunce", name: "손책", faction: "wu", grade: "myeongjang", art: "officer-sunce", attack: "melee",
+    stats: { war: 94, lead: 90, def: 74, int: 70, spd: 86 },
+    skill: { name: "소패왕 돌격", chance: 0.3, power: 1.9, target: "one", line: "강동은 내가 한 뼘씩 되찾는다!", desc: "적 한 명에게 큰 피해" }
+  },
+  luxun: {
+    id: "luxun", name: "육손", faction: "wu", grade: "myeongjang", art: "officer-luxun", attack: "magic",
+    stats: { war: 62, lead: 92, def: 70, int: 95, spd: 74 },
+    skill: { name: "연영 화공", chance: 0.3, power: 0.85, target: "all", line: "칠백 리 진영이라도 불 한 줄기면 족하다.", desc: "적 전체에게 피해" }
   }
 };
 
