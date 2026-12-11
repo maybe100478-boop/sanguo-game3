@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addOfficer, newGame } from "../src/rules/game";
+import { addOfficer, fameFromCaptures, newGame } from "../src/rules/game";
 import { START } from "../src/data/home";
 import { clearSave, loadGame, saveGame, SAVE_KEY, type Storage } from "../src/rules/save";
 
@@ -47,7 +47,14 @@ describe("저장", () => {
     expect(got.captured).toEqual(["sinya"]);
     expect(got.buildings.farm).toEqual({ level: 1, since: 1000 });
     expect(got.gold).toBe(START.gold);
-    expect(got.fame).toBe(START.fame);
+    expect(got.fame).toBe(START.fame + fameFromCaptures(["sinya"])); // 신야 점령분 명성을 채운다
+  });
+
+  it("4판 저장(점령해도 명성이 안 오르던 때)은 점령한 성만큼 명성을 채운다", () => {
+    const s = memory();
+    const v4 = { ...newGame(1), captured: ["sinya"], fame: 100 };
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 4, state: v4 }));
+    expect(loadGame(s)!.fame).toBe(100 + fameFromCaptures(["sinya"]));
   });
 
   it("3판 저장(금화·명성 없음)은 처음 값을 붙여 4판으로 옮긴다", () => {

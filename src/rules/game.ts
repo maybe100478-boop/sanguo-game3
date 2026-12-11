@@ -2,7 +2,7 @@
 // 함수는 상태를 고치지 않고 새 상태를 돌려준다.
 import { BUILDING_IDS, EXCHANGE, RESOURCE_IDS, START_RESOURCES, type BuildingId, type Resources } from "../data/economy";
 import type { GradeId } from "../data/grades";
-import { CASTLES, FAME_LIMITS, FORMATION_SIZE, START, TAVERN, type CastleId } from "../data/home";
+import { CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, START, TAVERN, type CastleId } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import type { Outcome } from "./battle";
 import { canPay, canUpgrade, collect, homeLevel, newBuildings, pay, upgradeCost, type Buildings } from "./economy";
@@ -134,11 +134,23 @@ export function clearSlot(s: GameState, slot: number): GameState {
 /** 출진할 장수 (빈 칸은 건너뛰고 앞으로 당긴다) */
 export const sortieTeam = (s: GameState) => s.formation.filter((id): id is string => !!id);
 
-/** 전투 결과 반영: 이기면 그 성을 점령 (이미 점령했으면 그대로) */
+/** 성을 하나 더 점령할 때 오르는 명성: 성 명성 + 본거지 레벨이 오르면 그 보너스 */
+export function fameForCapture(capturedBefore: number, castle: CastleId): number {
+  const before = homeLevel(capturedBefore), after = homeLevel(capturedBefore + 1);
+  let gain = CASTLES[castle].fame;
+  for (let lv = before + 1; lv <= after; lv++) gain += lv * FAME_GAIN.homeLevelFame;
+  return gain;
+}
+
+/** 전투 결과 반영: 이기면 그 성을 점령하고 명성이 오른다 (이미 점령했으면 그대로) */
 export function applyBattle(s: GameState, castle: CastleId, outcome: Outcome): GameState {
   if (outcome !== "win" || s.captured.includes(castle)) return s;
-  return { ...s, captured: [...s.captured, castle] };
+  return { ...s, captured: [...s.captured, castle], fame: s.fame + fameForCapture(s.captured.length, castle) };
 }
+
+/** 점령한 성들로 받았어야 할 명성 (예전 저장 옮길 때) */
+export const fameFromCaptures = (captured: CastleId[]) =>
+  captured.reduce((sum, c, i) => sum + fameForCapture(i, c), 0);
 
 /** 본거지 레벨 */
 export const homeLevelOf = (s: GameState) => homeLevel(s.captured.length);
@@ -168,11 +180,17 @@ export function fromV2(old: unknown, now: number): GameState | null {
   return fromV3({ ...rest, res: { ...START_RESOURCES, food }, buildings: newBuildings(now) });
 }
 
-/** 저장 3판(금화·명성 없던 때)을 4판으로: 금화·명성은 처음 값, 기억 조각은 없음 */
+/** 저장 3판(금화·명성 없던 때)을 옮긴다: 금화·명성은 처음 값, 기억 조각은 없음 */
 export function fromV3(old: unknown): GameState | null {
   if (!old || typeof old !== "object") return null;
   const next = { gold: START.gold, fame: START.fame, shards: {}, ...(old as object) };
-  return isGameState(next) ? next : null;
+  return isGameState(next) ? fromV4(next) : null;
+}
+
+/** 저장 4판(점령해도 명성이 안 오르던 때): 이미 점령한 성만큼 명성을 채워 준다 */
+export function fromV4(old: unknown): GameState | null {
+  if (!isGameState(old)) return null;
+  return { ...old, fame: old.fame + fameFromCaptures(old.captured) };
 }
 
 /** 읽어 온 상태가 멀쩡한지 */

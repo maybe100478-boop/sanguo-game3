@@ -4,7 +4,7 @@ import type { GradeId } from "./grades";
 export const START = {
   /** 처음부터 데리고 있는 장수 (기획서 6장: 처음에 관우를 준다) */
   officers: ["guanyu"],
-  /** 처음 명성. 명성을 올리는 방법은 아직 안 정함 (사용자 12-11) */
+  /** 처음 명성 */
   fame: 100,
   /** 처음 금화 (주점 뽑기 3번) */
   gold: 30
@@ -28,6 +28,13 @@ export const TAVERN = {
  * 명성에 따라 가질 수 있는 성 수 (사용자 12-11: 명성이 모여야 다음 성을 공략할 수 있다).
  * 위에서부터 보고, 명성이 fame 이상이면 castles 개까지.
  */
+/**
+ * 명성 올리기 (사용자 12-11): 성을 점령할 때, 그리고 본거지 레벨이 오를 때.
+ * 본거지 레벨이 오르면 "새 레벨 × homeLevelFame" 만큼 (2레벨 +50, 3레벨 +75 …).
+ * 지금 본거지 레벨은 점령으로만 오르므로, 성 하나를 먹을 때 오르는 명성이 다음 FAME_LIMITS 에 닿게 맞춘다.
+ */
+export const FAME_GAIN = { homeLevelFame: 25 };
+
 export const FAME_LIMITS = [
   { fame: 0, castles: 1 },
   { fame: 300, castles: 2 },
@@ -41,7 +48,8 @@ export const FORMATION_SIZE = 3;
 
 /** 공략할 성 (지금은 신야 하나) */
 export const CASTLES = {
-  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"] }
+  /** fame: 처음 점령했을 때 오르는 명성 (큰 성일수록 크게) */
+  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150 }
 } as const;
 
 export type CastleId = keyof typeof CASTLES;

@@ -299,9 +299,10 @@ export class BattleScene extends Phaser.Scene {
       const after = applyBattle(before, castle, outcome);
       if (after !== before) {
         setState(after);
-        this.add.text(SCREEN.width / 2, 610, `${CASTLES[castle].name} 점령! 부대 +1`, {
-          fontFamily: FONT, fontSize: "52px", color: "#fff3c4", stroke: "#000000", strokeThickness: 8
-        }).setOrigin(0.5).setDepth(20);
+        this.add.text(SCREEN.width / 2, 580, `${CASTLES[castle].name} 점령! 부대 +1
+명성 +${after.fame - before.fame}`, {
+          fontFamily: FONT, fontSize: "52px", color: "#fff3c4", stroke: "#000000", strokeThickness: 8, align: "center"
+        }).setOrigin(0.5, 0).setDepth(20);
       }
     }
     this.showEndButtons();

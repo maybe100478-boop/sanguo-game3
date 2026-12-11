@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EXCHANGE, START_RESOURCES } from "../src/data/economy";
-import { FAME_LIMITS, START, TAVERN } from "../src/data/home";
+import { CASTLES, FAME_GAIN, FAME_LIMITS, START, TAVERN } from "../src/data/home";
 import { OFFICERS } from "../src/data/officers";
 import {
-  addOfficer, applyBattle, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForNext,
+  addOfficer, applyBattle, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForCapture, fameForNext,
   newGame, sortieTeam, toggleFormation, troops
 } from "../src/rules/game";
 import { makeRandom } from "../src/rules/random";
@@ -101,12 +101,31 @@ describe("명성", () => {
     expect(castleLimit(1e9)).toBe(FAME_LIMITS.at(-1)!.castles);
   });
 
-  it("처음 명성으로 신야는 공략할 수 있고, 그다음은 명성이 더 필요하다", () => {
+  it("처음 명성으로 신야는 공략할 수 있다", () => {
+    expect(canTakeMoreCastles(newGame(0))).toBe(true);
+  });
+
+  it("성을 점령하면 성 명성 + 본거지 레벨 보너스만큼 명성이 오른다", () => {
     const s = newGame(0);
-    expect(canTakeMoreCastles(s)).toBe(true);
     const won = applyBattle(s, "sinya", "win");
-    expect(canTakeMoreCastles(won)).toBe(false);
-    expect(fameForNext(won)).toBe(FAME_LIMITS[1].fame);
-    expect(canTakeMoreCastles({ ...won, fame: FAME_LIMITS[1].fame })).toBe(true);
+    // 신야 150 + 본거지 2레벨 (2 × 25)
+    expect(won.fame).toBe(START.fame + CASTLES.sinya.fame + 2 * FAME_GAIN.homeLevelFame);
+    expect(fameForCapture(0, "sinya")).toBe(won.fame - START.fame);
+    // 지거나 다시 이겨도 더 오르지 않는다
+    expect(applyBattle(won, "sinya", "win").fame).toBe(won.fame);
+    expect(applyBattle(s, "sinya", "lose").fame).toBe(START.fame);
+  });
+
+  it("신야를 먹으면 성을 2개 가질 명성이 된다 (막히지 않게)", () => {
+    const won = applyBattle(newGame(0), "sinya", "win");
+    expect(castleLimit(won.fame)).toBeGreaterThanOrEqual(2);
+    expect(canTakeMoreCastles(won)).toBe(true);
+  });
+
+  it("명성이 모자라면 더 공략할 수 없다", () => {
+    const won = applyBattle(newGame(0), "sinya", "win");
+    const low = { ...won, fame: 0 };
+    expect(canTakeMoreCastles(low)).toBe(false);
+    expect(fameForNext(low)).toBe(FAME_LIMITS[1].fame);
   });
 });
