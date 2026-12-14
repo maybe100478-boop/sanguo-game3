@@ -54,6 +54,7 @@ describe("저장", () => {
     expect(got.shards).toEqual({ zhaoyun: 2 });
     expect(got.res).toEqual({ food: 0, wood: 0, stone: 0, iron: 0 });
     expect(got.turn).toBe(0);
+    expect(got.castles.sinya).toEqual({ sites: { farm: 1, lumber: 1, quarry: 1, mine: 1 }, office: 1 }); // 점령한 성 내정 채움
   });
 
   it("6판(턴 방식, 편성 하나)은 내정을 살리고 편성을 선봉으로 옮긴다", () => {

@@ -52,9 +52,10 @@ export const SQUADS = ["선봉", "본대"];
  * 공략할 성 (지금은 신야 하나).
  * fame: 처음 점령했을 때 오르는 명성 (큰 성일수록 크게)
  * troops: 공략하려면 필요한 부대 수 (사용자 12-11: 바로 옆 작은 성도 부대가 2개여야 공략할 수 있다)
+ * maxLevel: 점령한 뒤 이 성의 자원지·관청 최고 레벨 (본거지 3보다 높게. 사용자 12-11)
  */
 export const CASTLES = {
-  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150, troops: 2 }
+  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150, troops: 2, maxLevel: 5 }
 } as const;
 
 export type CastleId = keyof typeof CASTLES;

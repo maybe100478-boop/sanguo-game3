@@ -158,3 +158,9 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .squad-head small { color: #c9b994; font-family: sans-serif; font-size: 0.75em; }
 .squad .slot .portrait { width: 3.4em; height: 3.4em; }
 .slot:disabled, .squad-head:disabled { cursor: default; }
+
+/* ---------- 내정: 거점 고르기 ---------- */
+.base-tabs { display: flex; gap: 0.4em; }
+.base-tabs:empty { display: none; }
+.base-tab { font: inherit; flex: 1; min-height: 2.4em; color: #c9b994; background: #1b1712; border: 0.12em solid #4a3b28; border-radius: 0.4em; cursor: pointer; }
+.base-tab.active { color: #1b1712; background: #f3d98f; border-color: #f3d98f; font-weight: bold; }

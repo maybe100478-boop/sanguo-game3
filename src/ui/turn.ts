@@ -1,8 +1,8 @@
 // 행동력과 턴 종료 창.
 // 행동을 하려는데 행동력이 모자라거나, 행동력을 다 쓰면 「턴을 종료하시겠습니까?」를 띄운다.
 import { RESOURCE_IDS, RESOURCES } from "../data/economy";
-import { dateOf, monthlyIncome } from "../rules/economy";
-import { endTurn, type Check, type GameState } from "../rules/game";
+import { dateOf } from "../rules/economy";
+import { endTurn, totalIncome, type Check, type GameState } from "../rules/game";
 import { playCollect } from "../sound";
 import { getState, setState } from "../store";
 import { el, openPopup } from "./popup";
@@ -36,7 +36,7 @@ export function askEndTurn(reason: string, onChange: () => void, back?: () => vo
 
 function showTurnReport(before: GameState, back?: () => void) {
   const now = getState();
-  const income = monthlyIncome(before.sites);
+  const income = totalIncome(before); // 본거지 + 점령한 성
   const box = el("div", "card panel confirm");
   box.append(el("h2", "", dateOf(now.turn).text));
   const got = RESOURCE_IDS.filter(k => income[k] > 0).map(k => `${RESOURCES[k].name} +${income[k]}`);

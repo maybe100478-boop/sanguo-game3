@@ -36,14 +36,24 @@ export type GameState = {
   squads: (string | null)[][];
   /** 점령한 성 */
   captured: CastleId[];
+  /** 점령한 성의 자원지·관청 (본거지는 위의 sites·office) */
+  castles: Partial<Record<CastleId, BaseState>>;
 };
+
+/** 거점 하나의 내정: 자원지 레벨과 관청 레벨 */
+export type BaseState = { sites: Sites; office: number };
+/** 거점: 본거지 또는 점령한 성 */
+export type BaseId = "home" | CastleId;
+
+/** 점령한 성은 원래 성이라 자원지·관청이 모두 1레벨로 시작한다 */
+const capturedBase = (): BaseState => ({ sites: Object.fromEntries(SITE_IDS.map(id => [id, 1])) as Sites, office: 1 });
 
 export function newGame(now: number): GameState {
   const squads = emptySquads();
   START.officers.slice(0, FORMATION_SIZE).forEach((id, i) => { squads[0][i] = id; });
   return {
     createdAt: now, turn: 0, ap: ACTION.max, res: { ...START_RESOURCES }, sites: newSites(), office: OFFICE.start, home: HOME.start,
-    gold: START.gold, fame: START.fame, shards: {}, owned: [...START.officers], squads, captured: []
+    gold: START.gold, fame: START.fame, shards: {}, owned: [...START.officers], squads, captured: [], castles: {}
   };
 }
 
@@ -58,8 +68,25 @@ const spend = (s: GameState, a: Action): GameState => ({ ...s, ap: s.ap - apCost
 
 /** 턴 종료: 한 달이 지나고, 자원지에서 자원이 들어오고, 행동력이 다시 찬다 */
 export function endTurn(s: GameState): GameState {
-  return { ...s, turn: s.turn + 1, ap: ACTION.max, res: addRes(s.res, monthlyIncome(s.sites)) };
+  return { ...s, turn: s.turn + 1, ap: ACTION.max, res: addRes(s.res, totalIncome(s)) };
 }
+
+/* ---------- 거점 (본거지, 점령한 성) ---------- */
+
+/** 내정을 할 수 있는 거점 목록: 본거지 + 점령한 성 */
+export const bases = (s: GameState): BaseId[] => ["home", ...s.captured.filter(c => s.castles[c])];
+
+export const baseOf = (s: GameState, b: BaseId): BaseState => (b === "home" ? { sites: s.sites, office: s.office } : s.castles[b]!);
+
+const withBase = (s: GameState, b: BaseId, part: BaseState): GameState =>
+  b === "home" ? { ...s, sites: part.sites, office: part.office } : { ...s, castles: { ...s.castles, [b]: part } };
+
+/** 거점의 자원지·관청 최고 레벨 */
+export const siteMax = (b: BaseId) => (b === "home" ? SITE.maxLevel : CASTLES[b].maxLevel);
+export const officeMax = (b: BaseId) => (b === "home" ? OFFICE.maxLevel : CASTLES[b].maxLevel);
+
+/** 모든 거점에서 한 달에 들어오는 자원 */
+export const totalIncome = (s: GameState) => bases(s).reduce((sum, b) => addRes(sum, monthlyIncome(baseOf(s, b).sites)), monthlyIncome({ farm: 0, lumber: 0, quarry: 0, mine: 0 }));
 
 /* ---------- 내정: 자원지, 관청, 본거지 ---------- */
 
@@ -74,26 +101,29 @@ const check = (s: GameState, level: number, max: number, cost: Resources | undef
 };
 
 /** 자원지 다음 레벨 비용 (처음 짓기 = 무료) */
-export const siteCost = (s: GameState, id: SiteId) => SITE.cost[s.sites[id] + 1];
-const siteAction = (s: GameState, id: SiteId): Action => (s.sites[id] === 0 ? "buildSite" : "upgradeSite");
+export const siteCost = (s: GameState, id: SiteId, b: BaseId = "home") => SITE.cost[baseOf(s, b).sites[id] + 1];
+const siteAction = (s: GameState, id: SiteId, b: BaseId): Action => (baseOf(s, b).sites[id] === 0 ? "buildSite" : "upgradeSite");
 
-export const canUpgradeSite = (s: GameState, id: SiteId): Check =>
-  check(s, s.sites[id], SITE.maxLevel, siteCost(s, id), siteAction(s, id));
+export const canUpgradeSite = (s: GameState, id: SiteId, b: BaseId = "home"): Check =>
+  check(s, baseOf(s, b).sites[id], siteMax(b), siteCost(s, id, b), siteAction(s, id, b));
 
 /** 자원지에 건물 짓기(0→1, 무료) 또는 레벨 올리기 */
-export function upgradeSite(s: GameState, id: SiteId): GameState {
-  if (canUpgradeSite(s, id) !== "ok") return s;
-  const t = spend(s, siteAction(s, id));
-  return { ...t, res: pay(t.res, siteCost(s, id)), sites: { ...t.sites, [id]: t.sites[id] + 1 } };
+export function upgradeSite(s: GameState, id: SiteId, b: BaseId = "home"): GameState {
+  if (canUpgradeSite(s, id, b) !== "ok") return s;
+  const t = spend(s, siteAction(s, id, b));
+  const base = baseOf(t, b);
+  return withBase({ ...t, res: pay(t.res, siteCost(s, id, b)) }, b, { ...base, sites: { ...base.sites, [id]: base.sites[id] + 1 } });
 }
 
-export const officeCost = (s: GameState) => OFFICE.cost[s.office + 1];
-export const canUpgradeOffice = (s: GameState): Check => check(s, s.office, OFFICE.maxLevel, officeCost(s), "upgradeOffice");
+export const officeCost = (s: GameState, b: BaseId = "home") => OFFICE.cost[baseOf(s, b).office + 1];
+export const canUpgradeOffice = (s: GameState, b: BaseId = "home"): Check =>
+  check(s, baseOf(s, b).office, officeMax(b), officeCost(s, b), "upgradeOffice");
 
-export function upgradeOffice(s: GameState): GameState {
-  if (canUpgradeOffice(s) !== "ok") return s;
+export function upgradeOffice(s: GameState, b: BaseId = "home"): GameState {
+  if (canUpgradeOffice(s, b) !== "ok") return s;
   const t = spend(s, "upgradeOffice");
-  return { ...t, res: pay(t.res, officeCost(s)), office: t.office + 1 };
+  const base = baseOf(t, b);
+  return withBase({ ...t, res: pay(t.res, officeCost(s, b)) }, b, { ...base, office: base.office + 1 });
 }
 
 export const homeCost = (s: GameState) => HOME.cost[s.home + 1];
@@ -256,7 +286,7 @@ export const sortieTeams = (s: GameState) =>
 /** 전투 결과 반영: 이기면 그 성을 점령하고 명성이 오른다 (이미 점령했으면 그대로) */
 export function applyBattle(s: GameState, castle: CastleId, outcome: Outcome): GameState {
   if (outcome !== "win" || s.captured.includes(castle)) return s;
-  return { ...s, captured: [...s.captured, castle], fame: s.fame + CASTLES[castle].fame };
+  return { ...s, captured: [...s.captured, castle], fame: s.fame + CASTLES[castle].fame, castles: { ...s.castles, [castle]: capturedBase() } };
 }
 
 /**
@@ -285,7 +315,9 @@ export function fromOld(old: unknown, now: number, version: number): GameState |
     squads: Array.isArray(o.squads) ? o.squads
       : Array.isArray((o as { formation?: unknown }).formation) ? [(o as { formation: (string | null)[] }).formation, ...fresh.squads.slice(1)]
         : fresh.squads,
-    captured
+    captured,
+    // 7판까지는 점령한 성에 내정이 없었다 → 1레벨로 채운다
+    castles: Object.fromEntries(captured.map(c => [c, (o.castles as GameState["castles"] | undefined)?.[c] ?? capturedBase()]))
   };
   return isGameState(next) ? next : null;
 }
@@ -309,5 +341,8 @@ export function isGameState(v: unknown): v is GameState {
     Array.isArray(s.squads) && s.squads.length === SQUADS.length &&
     s.squads.every(q => Array.isArray(q) && q.length === FORMATION_SIZE && q.every(x => x === null || (typeof x === "string" && s.owned!.includes(x)))) &&
     new Set(s.squads.flat().filter(Boolean)).size === s.squads.flat().filter(Boolean).length &&
-    Array.isArray(s.captured) && s.captured.every(c => typeof c === "string" && c in CASTLES);
+    Array.isArray(s.captured) && s.captured.every(c => typeof c === "string" && c in CASTLES) &&
+    !!s.castles && typeof s.castles === "object" && Object.entries(s.castles).every(([c, b]) =>
+      s.captured!.includes(c as CastleId) && !!b && Number.isInteger(b.office) && b.office >= 1 && b.office <= CASTLES[c as CastleId].maxLevel &&
+      !!b.sites && SITE_IDS.every(k => Number.isInteger(b.sites[k]) && b.sites[k] >= 0 && b.sites[k] <= CASTLES[c as CastleId].maxLevel));
 }

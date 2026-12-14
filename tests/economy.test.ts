@@ -3,8 +3,8 @@ import { ACTION, HOME, OFFICE, SITE, START_RESOURCES } from "../src/data/economy
 import { CASTLES, START } from "../src/data/home";
 import { dateOf, monthlyIncome } from "../src/rules/economy";
 import {
-  canAttack, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
-  upgradeHome, upgradeOffice, upgradeSite, type GameState
+  applyBattle, bases, baseOf, canAttack, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
+  totalIncome, upgradeHome, upgradeOffice, upgradeSite, type GameState
 } from "../src/rules/game";
 
 const rich = (s: GameState): GameState => ({ ...s, res: { food: 999, wood: 999, stone: 999, iron: 999 } });
@@ -109,5 +109,31 @@ describe("관청과 본거지", () => {
     expect(CASTLES.sinya.troops).toBe(2);
     const out = sortie(s, "sinya");
     expect(out.ap).toBe(ACTION.max - ACTION.cost.sortie);
+  });
+});
+
+describe("점령한 성 키우기", () => {
+  it("신야를 점령하면 자원지 4곳·관청이 1레벨로 생기고, 매달 자원이 더 들어온다", () => {
+    const s = applyBattle(buildAll(newGame(0)), "sinya", "win");
+    expect(bases(s)).toEqual(["home", "sinya"]);
+    expect(baseOf(s, "sinya")).toEqual({ sites: { farm: 1, lumber: 1, quarry: 1, mine: 1 }, office: 1 });
+    expect(totalIncome(s)).toEqual({ food: 2, wood: 2, stone: 2, iron: 2 });
+    expect(endTurn(s).res).toEqual({ food: 2, wood: 2, stone: 2, iron: 2 });
+  });
+
+  it("신야는 본거지보다 높은 5레벨까지 올라간다. 본거지는 그대로", () => {
+    let s = rich(applyBattle(buildAll(newGame(0)), "sinya", "win"));
+    for (let i = 0; i < 4; i++) s = upgradeSite({ ...s, ap: ACTION.max }, "farm", "sinya");
+    expect(baseOf(s, "sinya").sites.farm).toBe(CASTLES.sinya.maxLevel);
+    expect(canUpgradeSite({ ...s, ap: ACTION.max }, "farm", "sinya")).toBe("max");
+    expect(s.sites.farm).toBe(1); // 본거지는 안 바뀐다
+    for (let i = 0; i < 4; i++) s = upgradeOffice({ ...s, ap: ACTION.max }, "sinya");
+    expect(baseOf(s, "sinya").office).toBe(CASTLES.sinya.maxLevel);
+    expect(s.office).toBe(OFFICE.start);
+    expect(canUpgradeOffice({ ...s, ap: ACTION.max })).toBe("ok"); // 본거지 관청은 따로
+  });
+
+  it("점령하지 않은 성은 거점이 아니다", () => {
+    expect(bases(newGame(0))).toEqual(["home"]);
   });
 });
