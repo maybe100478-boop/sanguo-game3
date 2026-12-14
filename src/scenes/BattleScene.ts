@@ -6,7 +6,7 @@ import { GRADES } from "../data/grades";
 import { CASTLES, type CastleId } from "../data/home";
 import { OFFICERS, SINYA_BATTLE } from "../data/officers";
 import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
-import { simulateBattle, type BattleEvent, type BattleResult, type Unit } from "../rules/battle";
+import { simulateBattle, type BattleEvent, type BattleResult, type Bonus, type Unit } from "../rules/battle";
 import { battleLog, eventLines, OUTCOME_TEXT, WAVE_NAMES } from "../rules/battleLog";
 import { applyBattle } from "../rules/game";
 import { getState, setState } from "../store";
@@ -26,6 +26,10 @@ const BAR_W = 140;
 /** 한 번 불러오기에 실패한 그림은 다시 시도하지 않는다 (파일이 아직 없음) */
 const missing = new Set<string>();
 let runCounter = 0;
+
+/** 적 3명(e0~e2)의 모든 능력치에 n 을 더한다 */
+const enemyBonus = (n: number): Record<string, Bonus> =>
+  Object.fromEntries([0, 1, 2].map(i => [`e${i}`, { war: n, lead: n, def: n, int: n, spd: n }]));
 
 /**
  * 전투 열기: teams = 부대별 출진 장수 id [선봉, 본대], castle = 공략할 성.
@@ -70,7 +74,9 @@ export class BattleScene extends Phaser.Scene {
       allies: teams[0],
       reserves: teams.slice(1),
       enemies: (castle?.enemies ?? SINYA_BATTLE.enemies).map(id => OFFICERS[id]),
-      seed: data.seed ?? 1
+      seed: data.seed ?? 1,
+      // 큰 성일수록 지키는 장수가 세다 (모든 능력치 +enemyBonus)
+      bonus: castle?.enemyBonus ? enemyBonus(castle.enemyBonus) : undefined
     });
     this.speed = data.speed ?? this.speed;
     this.views.clear();

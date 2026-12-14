@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ACTION, HOME, OFFICE, SITE, START_RESOURCES } from "../src/data/economy";
 import { CASTLES, START } from "../src/data/home";
+import { OFFICERS } from "../src/data/officers";
 import { dateOf, monthlyIncome } from "../src/rules/economy";
 import {
-  applyBattle, bases, baseOf, canAttack, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
+  applyBattle, bases, baseOf, canAttack, nextTarget, siteMax, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
   totalIncome, upgradeHome, upgradeOffice, upgradeSite, type GameState
 } from "../src/rules/game";
 
@@ -135,5 +136,43 @@ describe("점령한 성 키우기", () => {
 
   it("점령하지 않은 성은 거점이 아니다", () => {
     expect(bases(newGame(0))).toEqual(["home"]);
+  });
+});
+
+describe("다음 성: 양양", () => {
+  /** 신야를 먹고 본거지 3레벨인 상태 */
+  const afterSinya = () => {
+    // 본거지를 3레벨까지 올리면서 받은 명성(2레벨 +50, 3레벨 +75)까지 넣는다
+    const s = { ...rich(newGame(0)), office: OFFICE.maxLevel, home: HOME.maxLevel, fame: START.fame + 50 + 75 };
+    return applyBattle(s, "sinya", "win");
+  };
+
+  it("신야를 먹기 전에는 양양이 다음 목표가 아니고, 공략도 막혀 있다", () => {
+    const s = newGame(0);
+    expect(nextTarget(s)).toBe("sinya");
+    expect(canAttack(s, "xiangyang")).toBe("locked");
+  });
+
+  it("신야를 먹으면 양양이 다음 목표. 신야 관청 5레벨이 필요하다", () => {
+    const s = afterSinya();
+    expect(nextTarget(s)).toBe("xiangyang");
+    expect(troops(s)).toBe(3); // 본거지 2 + 신야 1
+    expect(canAttack(s, "xiangyang")).toBe("base");
+    let t = s;
+    for (let i = 0; i < 4; i++) t = upgradeOffice({ ...t, ap: ACTION.max }, "sinya");
+    expect(baseOf(t, "sinya").office).toBe(5);
+    expect(canAttack({ ...t, ap: ACTION.max }, "xiangyang")).toBe("ok");
+  });
+
+  it("양양을 먹으면 명성 +450, 7레벨까지 키울 수 있고, 더 갈 성은 없다", () => {
+    const s = applyBattle(afterSinya(), "xiangyang", "win");
+    expect(s.fame - afterSinya().fame).toBe(CASTLES.xiangyang.fame);
+    expect(siteMax("xiangyang")).toBe(7);
+    expect(bases(s)).toEqual(["home", "sinya", "xiangyang"]);
+    expect(nextTarget(s)).toBeNull();
+  });
+
+  it("양양 수비 장수는 모두 장수 데이터에 있다", () => {
+    for (const id of CASTLES.xiangyang.enemies) expect(OFFICERS[id]?.id).toBe(id);
   });
 });

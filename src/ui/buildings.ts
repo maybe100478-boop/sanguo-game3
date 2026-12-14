@@ -1,7 +1,7 @@
 // 내정 창: 거점(본거지·점령한 성)마다 자원지 4곳(짓기·올리기), 관청, 본거지 레벨, 금화 바꾸기.
 // 위의 [본거지] [신야] 버튼으로 거점을 고른다. 자원은 모든 거점이 같이 쓴다. 모든 행동에 행동력이 든다.
 import { ACTION, EXCHANGE, HOME, OFFICE, RESOURCE_IDS, RESOURCES, SITE, SITE_IDS, SITES, type Resources } from "../data/economy";
-import { CASTLES } from "../data/home";
+import { CASTLE_ORDER, CASTLES, type CastleInfo } from "../data/home";
 import {
   baseOf, bases, canExchange, canUpgradeHome, canUpgradeOffice, canUpgradeSite, exchange, homeCost, officeCost, officeMax, siteCost, siteMax,
   totalIncome, upgradeHome, upgradeOffice, upgradeSite, type BaseId, type Check
@@ -76,10 +76,13 @@ export function showBuildings(onChange: () => void, start: BaseId = "home") {
     // 튜토리얼·다음 할 일 안내
     const empty = SITE_IDS.filter(id => b.sites[id] === 0).length;
     const name = baseName(base);
+    // 이 거점을 키워야 공략할 수 있는 성 (예: 양양 ← 신야 관청 5레벨)
+    const goal = CASTLE_ORDER.map(c => [c, CASTLES[c] as CastleInfo] as const).find(([c, info]) => info.needs?.base === base && !s.captured.includes(c));
+    const goalText = goal ? ` ${goal[1].name}을 공략하려면 ${name} 관청 ${goal[1].needs!.office}레벨이 필요하다.` : "";
     tip.textContent = !home
-      ? SITE_IDS.some(id => b.sites[id] < siteMax(base)) || b.office < officeMax(base)
+      ? (SITE_IDS.some(id => b.sites[id] < siteMax(base)) || b.office < officeMax(base)
         ? `${name}은 ${siteMax(base)}레벨까지 키울 수 있다. 여기서 나온 자원도 같은 창고에 들어온다.`
-        : `${name}을 다 키웠다. 다음 성은 준비 중…`
+        : `${name}을 다 키웠다.`) + goalText
       : empty
       ? `튜토리얼: 빈 자원지에 건물을 지어 보자. 처음 짓기는 무료다. (남은 곳 ${empty})`
       : SITE_IDS.some(id => s.sites[id] < SITE.maxLevel)

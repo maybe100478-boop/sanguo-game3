@@ -34,7 +34,7 @@ export const SITE = {
   /** 레벨 1당 한 달에 들어오는 양 */
   incomePerLevel: 1,
   /** 이 레벨로 올리는 비용. 1레벨(처음 짓기)은 튜토리얼이라 무료 */
-  cost: { 1: each(0), 2: each(3), 3: each(6), 4: each(10), 5: each(15) } as Record<number, Resources>
+  cost: { 1: each(0), 2: each(3), 3: each(6), 4: each(10), 5: each(15), 6: each(20), 7: each(26) } as Record<number, Resources>
 };
 
 /** 관청: 레벨을 3까지 채워야 본거지 레벨을 올릴 수 있다 */
@@ -44,7 +44,7 @@ export const OFFICE = {
   /** 본거지 관청 최고 레벨 (점령한 성은 CASTLES 의 maxLevel 까지) */
   maxLevel: 3,
   /** 이 레벨로 올리는 비용 (사용자 예: 각 자원 5씩) */
-  cost: { 2: each(5), 3: each(10), 4: each(15), 5: each(20) } as Record<number, Resources>
+  cost: { 2: each(5), 3: each(10), 4: each(15), 5: each(20), 6: each(26), 7: each(32) } as Record<number, Resources>
 };
 
 /** 본거지 레벨: 3레벨이면 부대를 2개 만들 수 있다 */

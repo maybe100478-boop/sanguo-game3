@@ -1,10 +1,10 @@
 import Phaser from "phaser";
 import { ACTION, RESOURCE_IDS, RESOURCES } from "../data/economy";
-import { CASTLES, SQUADS } from "../data/home";
+import { CASTLES, SQUADS, type CastleId, type CastleInfo } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import { FONT, FONT_PLAIN, SCREEN } from "../data/screen";
 import { dateOf } from "../rules/economy";
-import { canAttack, castleLimit, fameForNext, needsFirstBuild, openSquads, sortie, sortieTeams, squadTeam, troops } from "../rules/game";
+import { canAttack, castleLimit, fameForNext, needsFirstBuild, nextTarget, openSquads, sortie, sortieTeams, squadTeam, troops } from "../rules/game";
 import { newSeed } from "../rules/random";
 import { unlockAudio } from "../sound";
 import { getState, setState } from "../store";
@@ -96,15 +96,21 @@ export class HomeScene extends Phaser.Scene {
 
     this.sortieBtn?.destroy();
     this.sortieBtn = null;
-    const castle = "sinya" as const;
+    // 다음 공략 목표 (신야 → 양양 → …)
+    const castle = nextTarget(s);
+    if (!castle) { this.notice.setText("지금 있는 성을 모두 점령했다! 다음 성은 준비 중…"); return; }
     const check = canAttack(s, castle);
-    const info = CASTLES[castle];
-    const messages = {
+    const info: CastleInfo = CASTLES[castle];
+    const needs = info.needs ? `${CASTLES[info.needs.base as CastleId].name} 관청 ${info.needs.office}레벨` : "";
+    const messages: Record<typeof check, string> = {
       ok: squadTeam(s, 1).length === 0 ? "본대가 비어 있다. 「편성」에서 본대에도 장수를 넣자." : "",
       ap: "행동력이 모자라 출진할 수 없다. 턴을 넘기자.",
-      troops: `${info.name}을 공략하려면 부대가 ${info.troops}개 필요하다 (지금 ${troops(s)}개).\n본거지를 3레벨까지 올리면 부대가 2개가 된다.`,
+      troops: `${info.name}을 공략하려면 부대가 ${info.troops}개 필요하다 (지금 ${troops(s)}개).\n` +
+        (troops(s) < 2 ? "본거지를 3레벨까지 올리면 부대가 2개가 된다." : "성을 점령할 때마다 부대가 1개씩 는다."),
+      base: `${info.name}을 공략하려면 ${needs}이 필요하다.\n「내정」에서 성을 키우자.`,
       fame: `성을 ${castleLimit(s.fame) + 1}개 가지려면 명성 ${fameForNext(s)}이 필요하다 (지금 ${s.fame}).`,
-      taken: "신야를 점령했다! 다음 성은 준비 중…"
+      locked: "",
+      taken: ""
     };
     this.notice.setText(needsFirstBuild(s) ? "먼저 「내정 · 건물」에서 자원지에 건물을 지어 보자.\n처음 짓기는 무료다." : messages[check]);
     if (check === "ok" || check === "ap") {

@@ -4,7 +4,7 @@
 // 함수는 상태를 고치지 않고 새 상태를 돌려준다. 할 수 없는 행동이면 상태를 그대로 돌려준다.
 import { ACTION, EXCHANGE, HOME, OFFICE, RESOURCE_IDS, SITE, SITE_IDS, START_RESOURCES, type Resources, type SiteId } from "../data/economy";
 import type { GradeId } from "../data/grades";
-import { CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, SQUADS, START, TAVERN, type CastleId } from "../data/home";
+import { CASTLE_ORDER, CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, SQUADS, START, TAVERN, type CastleId, type CastleInfo } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import type { Outcome } from "./battle";
 import { addRes, canPay, monthlyIncome, newSites, pay, type Sites } from "./economy";
@@ -168,16 +168,26 @@ export const canTakeMoreCastles = (s: GameState) => s.captured.length < castleLi
 
 /* ---------- 성 공략 조건 ---------- */
 
-/** 성을 공략할 수 있나: 이미 점령 / 부대 부족 / 명성 부족 / 행동력 부족 */
-export type AttackCheck = "ok" | "taken" | "troops" | "fame" | "ap";
+/** 성을 공략할 수 있나: 이미 점령 / 앞 성 먼저 / 부대 부족 / 키운 성 조건 / 명성 부족 / 행동력 부족 */
+export type AttackCheck = "ok" | "taken" | "locked" | "troops" | "base" | "fame" | "ap";
 
 export function canAttack(s: GameState, castle: CastleId): AttackCheck {
+  const info: CastleInfo = CASTLES[castle];
   if (s.captured.includes(castle)) return "taken";
-  if (troops(s) < CASTLES[castle].troops) return "troops";
+  if (info.after && !s.captured.includes(info.after as CastleId)) return "locked";
+  if (troops(s) < info.troops) return "troops";
+  if (info.needs) {
+    const b = info.needs.base as BaseId;
+    if (!bases(s).includes(b) || baseOf(s, b).office < info.needs.office) return "base";
+  }
   if (!canTakeMoreCastles(s)) return "fame";
   if (!hasAp(s, "sortie")) return "ap";
   return "ok";
 }
+
+/** 다음 공략 목표: 아직 안 먹은 성 중 앞 성을 먹은 첫 성 (다 먹었으면 null) */
+export const nextTarget = (s: GameState): CastleId | null =>
+  CASTLE_ORDER.find(c => !s.captured.includes(c) && canAttack(s, c) !== "locked") ?? null;
 
 /** 출진: 행동력을 쓴다 (전투 결과는 applyBattle) */
 export function sortie(s: GameState, castle: CastleId): GameState {

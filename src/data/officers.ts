@@ -144,6 +144,12 @@ export const OFFICERS: Record<string, Officer> = {
     id: "luxun", name: "육손", faction: "wu", grade: "myeongjang", art: "officer-luxun", attack: "magic",
     stats: { war: 62, lead: 92, def: 70, int: 95, spd: 74 },
     skill: { name: "연영 화공", chance: 0.3, power: 0.85, target: "all", line: "칠백 리 진영이라도 불 한 줄기면 족하다.", desc: "적 전체에게 피해" }
+  },
+  // ---- 12-14 추가: 양양 수비 (지금은 적으로만 나온다) ----
+  zhangliao: {
+    id: "zhangliao", name: "장료", faction: "wei", grade: "myeongjang", art: "officer-zhangliao", attack: "melee",
+    stats: { war: 92, lead: 92, def: 80, int: 78, spd: 84 },
+    skill: { name: "위진소요진", chance: 0.3, power: 0.8, target: "all", line: "팔백 기면 십만 대군도 흔들 수 있다!", desc: "적 전체에게 피해" }
   }
 };
 

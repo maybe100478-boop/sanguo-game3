@@ -48,14 +48,39 @@ export const FORMATION_SIZE = 3;
 /** 부대 이름 (사용자 12-14: 부대 2개가 차례로 싸운다. 선봉이 지면 본대가 이어 싸움). 부대 수만큼 열린다 */
 export const SQUADS = ["선봉", "본대"];
 
-/**
- * 공략할 성 (지금은 신야 하나).
- * fame: 처음 점령했을 때 오르는 명성 (큰 성일수록 크게)
- * troops: 공략하려면 필요한 부대 수 (사용자 12-11: 바로 옆 작은 성도 부대가 2개여야 공략할 수 있다)
- * maxLevel: 점령한 뒤 이 성의 자원지·관청 최고 레벨 (본거지 3보다 높게. 사용자 12-11)
- */
+/** 공략할 성 하나 */
+export type CastleInfo = {
+  name: string;
+  title: string;
+  /** 지키는 장수 3명 */
+  enemies: string[];
+  /** 지키는 장수의 모든 능력치에 더하는 값 (큰 성일수록 세게) */
+  enemyBonus: number;
+  /** 처음 점령했을 때 오르는 명성 */
+  fame: number;
+  /** 공략하려면 필요한 부대 수 (사용자 12-11: 바로 옆 작은 성도 부대가 2개여야) */
+  troops: number;
+  /** 점령한 뒤 이 성의 자원지·관청 최고 레벨 (본거지 3보다 높게) */
+  maxLevel: number;
+  /** 이 성을 먼저 점령해야 공략할 수 있다 (길로 이어진 바로 앞 성) */
+  after: string | null;
+  /** 공략 조건: 이 거점의 관청이 이 레벨 이상 (사용자 12-11: 점령한 성을 키워 조건을 채우면 다음 성) */
+  needs: { base: string; office: number } | null;
+};
+
+/** 공략할 성. 위에서부터 차례로 (신야 → 양양 → …). 숫자는 임시 */
 export const CASTLES = {
-  sinya: { name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], fame: 150, troops: 2, maxLevel: 5 }
-} as const;
+  sinya: {
+    name: "신야", title: "신야 공략전", enemies: ["caocao", "xiahoudun", "xiahouyuan"], enemyBonus: 0,
+    fame: 150, troops: 2, maxLevel: 5, after: null, needs: null
+  },
+  xiangyang: {
+    name: "양양", title: "양양 공략전", enemies: ["caoren", "xuchu", "zhangliao"], enemyBonus: 10,
+    fame: 450, troops: 3, maxLevel: 7, after: "sinya", needs: { base: "sinya", office: 5 }
+  }
+} satisfies Record<string, CastleInfo>;
+
+/** 성 순서 (공략 차례) */
+export const CASTLE_ORDER = Object.keys(CASTLES) as (keyof typeof CASTLES)[];
 
 export type CastleId = keyof typeof CASTLES;
