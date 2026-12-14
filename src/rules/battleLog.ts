@@ -8,6 +8,9 @@ export function josa(word: string, a: string, b: string): string {
   return code % 28 ? a : b;
 }
 
+/** 부대 이름: 0 = 선봉, 1 = 본대 */
+export const WAVE_NAMES = ["선봉", "본대"];
+
 export const OUTCOME_TEXT: Record<Outcome, string> = { win: "승리", draw: "무승부", lose: "패배" };
 
 export function eventLines(event: BattleEvent, units: Unit[]): string[] {
@@ -15,6 +18,8 @@ export function eventLines(event: BattleEvent, units: Unit[]): string[] {
   switch (event.kind) {
     case "round":
       return [`── ${event.round}턴 ──`];
+    case "wave":
+      return [`── ${WAVE_NAMES[event.wave] ?? `${event.wave + 1}부대`} 출격! ──`];
     case "end":
       return [`전투 끝: ${OUTCOME_TEXT[event.outcome]}`];
     case "act": {

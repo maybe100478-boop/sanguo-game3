@@ -1,10 +1,10 @@
 import Phaser from "phaser";
 import { ACTION, RESOURCE_IDS, RESOURCES } from "../data/economy";
-import { CASTLES } from "../data/home";
+import { CASTLES, SQUADS } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import { FONT, FONT_PLAIN, SCREEN } from "../data/screen";
 import { dateOf } from "../rules/economy";
-import { canAttack, castleLimit, fameForNext, needsFirstBuild, sortie, sortieTeam, troops } from "../rules/game";
+import { canAttack, castleLimit, fameForNext, needsFirstBuild, openSquads, sortie, sortieTeams, squadTeam, troops } from "../rules/game";
 import { newSeed } from "../rules/random";
 import { unlockAudio } from "../sound";
 import { getState, setState } from "../store";
@@ -50,15 +50,15 @@ export class HomeScene extends Phaser.Scene {
     this.apText = this.add.text(cx, 214, "", { fontFamily: FONT_PLAIN, fontSize: "20px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
 
     // 자원 4칸
-    this.add.rectangle(cx, 346, 660, 200, 0x120f0b, 0.85).setStrokeStyle(2, 0x4a3b28);
+    this.add.rectangle(cx, 342, 660, 192, 0x120f0b, 0.85).setStrokeStyle(2, 0x4a3b28);
     RESOURCE_IDS.forEach((k, i) => {
       const x = cx - 247 + i * 165;
       this.add.text(x, 280, RESOURCES[k].mark, { fontFamily: FONT, fontSize: "32px", color: "#d9b048" }).setOrigin(0.5);
       this.resText.push(this.add.text(x, 322, "", { fontFamily: FONT_PLAIN, fontSize: "32px", color: "#f1e4c8" }).setOrigin(0.5));
       this.add.text(x, 358, RESOURCES[k].name, { fontFamily: FONT_PLAIN, fontSize: "20px", color: "#8a7c66" }).setOrigin(0.5);
     });
-    this.status = this.add.text(cx, 404, "", { fontFamily: FONT_PLAIN, fontSize: "23px", color: "#c9b994" }).setOrigin(0.5);
-    this.team = this.add.text(cx, 474, "", { fontFamily: FONT_PLAIN, fontSize: "25px", color: "#c9b994" }).setOrigin(0.5);
+    this.status = this.add.text(cx, 400, "", { fontFamily: FONT_PLAIN, fontSize: "23px", color: "#c9b994" }).setOrigin(0.5);
+    this.team = this.add.text(cx, 482, "", { fontFamily: FONT_PLAIN, fontSize: "23px", color: "#c9b994", align: "center", lineSpacing: 4 }).setOrigin(0.5);
 
     const refresh = () => this.refresh();
     makeButton(this, cx, 572, 480, 96, "내정 · 건물", () => { unlockAudio(); showBuildings(refresh); }, 38);
@@ -89,8 +89,9 @@ export class HomeScene extends Phaser.Scene {
     RESOURCE_IDS.forEach((k, i) => this.resText[i].setText(String(s.res[k])));
     const castles = s.captured.map(c => CASTLES[c].name).join(", ") || "없음";
     this.status.setText(`명성 ${s.fame}  ·  금화 ${s.gold}  ·  부대 ${troops(s)}  ·  점령 ${castles}`);
-    const names = s.formation.map(id => (id ? OFFICERS[id].name : "—"));
-    this.team.setText(`출전 장수: ${names.join(" · ")}`);
+    // 부대별 출전 장수 (본대는 열렸을 때만)
+    const line = (q: number) => `${SQUADS[q]}: ${squadTeam(s, q).map(id => OFFICERS[id].name).join(" · ") || "없음"}`;
+    this.team.setText(Array.from({ length: openSquads(s) }, (_, q) => line(q)).join("\n"));
     this.tutorial.setVisible(needsFirstBuild(s));
 
     this.sortieBtn?.destroy();
@@ -99,7 +100,7 @@ export class HomeScene extends Phaser.Scene {
     const check = canAttack(s, castle);
     const info = CASTLES[castle];
     const messages = {
-      ok: sortieTeam(s).length < 3 ? `지금은 ${sortieTeam(s).length}명뿐이다. 주점에서 장수를 더 모으자.` : "",
+      ok: squadTeam(s, 1).length === 0 ? "본대가 비어 있다. 「편성」에서 본대에도 장수를 넣자." : "",
       ap: "행동력이 모자라 출진할 수 없다. 턴을 넘기자.",
       troops: `${info.name}을 공략하려면 부대가 ${info.troops}개 필요하다 (지금 ${troops(s)}개).\n본거지를 3레벨까지 올리면 부대가 2개가 된다.`,
       fame: `성을 ${castleLimit(s.fame) + 1}개 가지려면 명성 ${fameForNext(s)}이 필요하다 (지금 ${s.fame}).`,
@@ -111,12 +112,12 @@ export class HomeScene extends Phaser.Scene {
         unlockAudio();
         const now = getState();
         if (canAttack(now, castle) === "ap") { askEndTurn("행동력이 모자라 출진할 수 없다.", () => this.refresh()); return; }
-        if (!sortieTeam(now).length) { this.notice.setText("편성에 장수를 넣어야 출진할 수 있다."); return; }
+        if (!sortieTeams(now).length) { this.notice.setText("편성에 장수를 넣어야 출진할 수 있다."); return; }
         const next = sortie(now, castle);
         if (next === now) return;
         setState(next);
         closePopup();
-        this.scene.start("battle", { seed: newSeed(), team: sortieTeam(next), castle });
+        this.scene.start("battle", { seed: newSeed(), teams: sortieTeams(next), castle });
       }, 38);
     }
   }

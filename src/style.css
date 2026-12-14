@@ -147,3 +147,14 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .confirm p { margin: 0; line-height: 1.6; }
 .panel-note.tip { padding: 0.5em 0.7em; background: #3a2c1a; border-left: 0.3em solid #f3d98f; border-radius: 0.3em; color: #f1e4c8; }
 .panel h3 { margin: 0.6em 0 0; }
+
+/* ---------- 편성: 부대 2개 ---------- */
+.squads { display: flex; flex-direction: column; gap: 0.6em; }
+.squad { display: flex; flex-direction: column; gap: 0.4em; padding: 0.5em; border: 0.12em solid #4a3b28; border-radius: 0.5em; background: #1b1712; }
+.squad.active { border-color: #d9b048; box-shadow: 0 0 0.8em rgba(217, 176, 72, 0.3); }
+.squad.locked { opacity: 0.5; }
+.squad-head { font: inherit; color: inherit; display: flex; align-items: baseline; gap: 0.6em; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; }
+.squad-head b { color: #f3d98f; }
+.squad-head small { color: #c9b994; font-family: sans-serif; font-size: 0.75em; }
+.squad .slot .portrait { width: 3.4em; height: 3.4em; }
+.slot:disabled, .squad-head:disabled { cursor: default; }

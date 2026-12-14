@@ -65,4 +65,35 @@ describe("명장 3:3 자동 전투", () => {
     expect(josa("조조", "이", "가")).toBe("가");
     expect(josa("관우", "이", "가")).toBe("가");
   });
+
+  it("선봉이 모두 쓰러지면 본대가 나와 남은 적과 이어 싸운다 (적 생명력 그대로)", () => {
+    // 선봉은 아주 약하게, 본대는 아주 세게
+    const weak = { e0: { int: 300 }, e1: { war: 300 }, e2: { lead: 300 } };
+    const r = simulateBattle(setup(5, {
+      reserves: [team(["machao", "lubu", "zhugeliang"])],
+      bonus: { ...weak, b0: { war: 400, def: 400, spd: 300 }, b1: { war: 400, def: 400, spd: 300 }, b2: { int: 400, def: 400, spd: 300 } }
+    }));
+    const waveAt = r.events.findIndex(e => e.kind === "wave");
+    expect(waveAt).toBeGreaterThan(0);
+    expect(r.events[waveAt]).toEqual({ kind: "wave", wave: 1 });
+    // 본대가 나오기 전에는 본대가 행동하지 않고, 나온 뒤에는 선봉이 행동하지 않는다
+    const actors = (from: number, to: number) => r.events.slice(from, to).flatMap(e => (e.kind === "act" ? [e.actor] : []));
+    expect(actors(0, waveAt).some(a => a.startsWith("b"))).toBe(false);
+    expect(actors(waveAt, r.events.length).some(a => a.startsWith("a"))).toBe(false);
+    expect(r.outcome).toBe("win");
+    expect(battleLog(r.events, r.units)).toContain("── 본대 출격! ──");
+  });
+
+  it("본대까지 모두 쓰러지면 패배", () => {
+    const strong = { e0: { int: 900 }, e1: { war: 900 }, e2: { lead: 900 } };
+    const r = simulateBattle(setup(5, { reserves: [team(["machao", "lubu", "zhugeliang"])], bonus: strong }));
+    expect(r.events.some(e => e.kind === "wave")).toBe(true);
+    expect(r.outcome).toBe("lose");
+  });
+
+  it("본대가 없으면 선봉만 싸운다", () => {
+    const r = simulateBattle(setup(5, { reserves: [[]] }));
+    expect(r.units.filter(u => u.side === "ally").every(u => u.wave === 0)).toBe(true);
+    expect(r.events.some(e => e.kind === "wave")).toBe(false);
+  });
 });

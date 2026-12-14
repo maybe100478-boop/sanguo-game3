@@ -7,7 +7,7 @@ import { CASTLES, type CastleId } from "../data/home";
 import { OFFICERS, SINYA_BATTLE } from "../data/officers";
 import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
 import { simulateBattle, type BattleEvent, type BattleResult, type Unit } from "../rules/battle";
-import { battleLog, eventLines, OUTCOME_TEXT } from "../rules/battleLog";
+import { battleLog, eventLines, OUTCOME_TEXT, WAVE_NAMES } from "../rules/battleLog";
 import { applyBattle } from "../rules/game";
 import { getState, setState } from "../store";
 import { intScale } from "../rules/pixel";
@@ -27,12 +27,16 @@ const BAR_W = 140;
 const missing = new Set<string>();
 let runCounter = 0;
 
-/** 전투 열기: team = 출진 장수 id, castle = 공략할 성. 둘 다 없으면 시험용 신야 공략전 */
-export type BattleData = { seed?: number; speed?: number; team?: string[]; castle?: CastleId };
+/**
+ * 전투 열기: teams = 부대별 출진 장수 id [선봉, 본대], castle = 공략할 성.
+ * 선봉이 모두 쓰러지면 본대가 이어 싸운다. 둘 다 없으면 시험용 신야 공략전
+ */
+export type BattleData = { seed?: number; speed?: number; teams?: string[][]; castle?: CastleId };
 
 type View = {
   unit: Unit;
   body: Phaser.GameObjects.Container;
+  back: Phaser.GameObjects.Rectangle;
   bar: Phaser.GameObjects.Rectangle;
   hp: number;
 };
@@ -53,6 +57,7 @@ export class BattleScene extends Phaser.Scene {
   private run = 0;
   private setup: BattleData = {};
   private title = SINYA_BATTLE.title;
+  private allyLabel!: Phaser.GameObjects.Text;
 
   constructor() { super("battle"); }
 
@@ -60,8 +65,10 @@ export class BattleScene extends Phaser.Scene {
     this.setup = data;
     const castle = data.castle ? CASTLES[data.castle] : null;
     this.title = castle?.title ?? SINYA_BATTLE.title;
+    const teams = (data.teams?.length ? data.teams : [SINYA_BATTLE.allies]).map(t => t.map(id => OFFICERS[id]));
     this.result = simulateBattle({
-      allies: (data.team ?? SINYA_BATTLE.allies).map(id => OFFICERS[id]),
+      allies: teams[0],
+      reserves: teams.slice(1),
       enemies: (castle?.enemies ?? SINYA_BATTLE.enemies).map(id => OFFICERS[id]),
       seed: data.seed ?? 1
     });
@@ -89,10 +96,12 @@ export class BattleScene extends Phaser.Scene {
     this.add.text(width / 2, 60, this.title, { fontFamily: FONT, fontSize: "48px", color: "#f3d98f" }).setOrigin(0.5);
     this.roundText = this.add.text(width / 2, 120, "", { fontFamily: FONT_PLAIN, fontSize: "28px", color: "#c9b994" }).setOrigin(0.5);
     this.add.text(width - 20, 20, `시드 ${this.result.seed}`, { fontFamily: FONT_PLAIN, fontSize: "18px", color: "#6f6250" }).setOrigin(1, 0);
-    this.add.text(COLUMN.ally, 180, "우리 편", { fontFamily: FONT, fontSize: "28px", color: "#9fd3a8" }).setOrigin(0.5);
+    const twoWaves = this.result.units.some(u => u.side === "ally" && u.wave > 0);
+    this.allyLabel = this.add.text(COLUMN.ally, 180, twoWaves ? `${WAVE_NAMES[0]} (다음: ${WAVE_NAMES[1]})` : "우리 편", { fontFamily: FONT, fontSize: "28px", color: "#9fd3a8" }).setOrigin(0.5);
     this.add.text(COLUMN.enemy, 180, `${castle?.name ?? "신야"} 수비군`, { fontFamily: FONT, fontSize: "28px", color: "#a8bde8" }).setOrigin(0.5);
 
     for (const unit of this.result.units) this.views.set(unit.id, this.makeUnit(unit));
+    this.showWaveUnits(0);
 
     this.add.rectangle(LOG.x, LOG.y, LOG.w, LOG.h, 0x120f0b, 0.85).setOrigin(0).setStrokeStyle(2, 0x4a3b28);
     this.logText = this.add.text(LOG.x + 16, LOG.y + 12, "", {
@@ -133,9 +142,9 @@ export class BattleScene extends Phaser.Scene {
     if (!this.textures.exists(unit.officer.art)) this.usePortrait(unit, body);
 
     const barY = SIZE / 2 + 46;
-    this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
+    const back = this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x000000);
     const bar = this.add.rectangle(x - BAR_W / 2, y + barY, BAR_W, 14, 0x6ac26a).setOrigin(0, 0.5);
-    return { unit, body, bar, hp: unit.maxHp };
+    return { unit, body, back, bar, hp: unit.maxHp };
   }
 
   /** 카드 일러스트의 얼굴 부분을 둥근 초상으로 (일러스트가 없으면 색 네모 그대로) */
@@ -163,6 +172,33 @@ export class BattleScene extends Phaser.Scene {
       }
       apply();
     });
+  }
+
+  /** 그 부대의 우리 편만 보이게 (적은 늘 보인다) */
+  private showWaveUnits(wave: number) {
+    for (const v of this.views.values()) {
+      const on = v.unit.side === "enemy" || v.unit.wave === wave;
+      for (const o of [v.body, v.back, v.bar]) o.setVisible(on);
+    }
+  }
+
+  /** 앞 부대가 모두 쓰러졌다 → 다음 부대 출격 */
+  private async showWave(wave: number) {
+    const name = WAVE_NAMES[wave] ?? `${wave + 1}부대`;
+    this.showWaveUnits(wave);
+    this.allyLabel.setText(name);
+    for (const v of this.views.values()) {
+      if (v.unit.side !== "ally" || v.unit.wave !== wave) continue;
+      v.body.setAlpha(1);
+      this.tween({ targets: v.body, x: { from: v.body.x - 200, to: v.body.x }, duration: 300, ease: "Cubic.easeOut" });
+    }
+    if (this.skipping) return;
+    const banner = this.add.text(SCREEN.width / 2, 500, `${name} 출격!`, {
+      fontFamily: FONT, fontSize: "96px", color: "#ffd75a", stroke: "#000000", strokeThickness: 10
+    }).setOrigin(0.5).setDepth(15).setScale(0.4);
+    this.tween({ targets: banner, scale: 1, duration: 220, ease: "Back.easeOut" });
+    await this.wait(BATTLE_TIMING.cutIn);
+    banner.destroy();
   }
 
   private setHp(view: View, hp: number) {
@@ -204,6 +240,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (e.kind === "end") return;
+    if (e.kind === "wave") { await this.showWave(e.wave); return; }
 
     const actor = this.views.get(e.actor)!;
     if (e.skill) await this.showCutIn(actor.unit, e.skill.name, e.skill.line);
@@ -275,9 +312,13 @@ export class BattleScene extends Phaser.Scene {
       v.body.setPosition(COLUMN[v.unit.side], ROWS[v.unit.slot]).setAlpha(1);
       this.setHp(v, v.unit.maxHp);
     }
+    let lastWave = 0;
     for (const e of this.result.events) {
       if (e.kind === "act") for (const h of e.hits) this.setHp(this.views.get(h.target)!, h.hp);
+      if (e.kind === "wave") lastWave = e.wave;
     }
+    this.showWaveUnits(lastWave);
+    if (lastWave > 0) this.allyLabel.setText(WAVE_NAMES[lastWave] ?? `${lastWave + 1}부대`);
     this.roundText.setText(`${this.result.rounds}턴`);
     this.finish();
   }

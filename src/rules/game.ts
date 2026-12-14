@@ -4,7 +4,7 @@
 // 함수는 상태를 고치지 않고 새 상태를 돌려준다. 할 수 없는 행동이면 상태를 그대로 돌려준다.
 import { ACTION, EXCHANGE, HOME, OFFICE, RESOURCE_IDS, SITE, SITE_IDS, START_RESOURCES, type Resources, type SiteId } from "../data/economy";
 import type { GradeId } from "../data/grades";
-import { CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, START, TAVERN, type CastleId } from "../data/home";
+import { CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, SQUADS, START, TAVERN, type CastleId } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import type { Outcome } from "./battle";
 import { addRes, canPay, monthlyIncome, newSites, pay, type Sites } from "./economy";
@@ -32,18 +32,18 @@ export type GameState = {
   shards: Record<string, number>;
   /** 데리고 있는 장수 id (등용한 순서) */
   owned: string[];
-  /** 편성 칸. 빈 칸은 null */
-  formation: (string | null)[];
+  /** 부대별 편성 칸 [선봉, 본대]. 빈 칸은 null. 같은 장수는 한 부대에만 */
+  squads: (string | null)[][];
   /** 점령한 성 */
   captured: CastleId[];
 };
 
 export function newGame(now: number): GameState {
-  const formation: (string | null)[] = Array(FORMATION_SIZE).fill(null);
-  START.officers.slice(0, FORMATION_SIZE).forEach((id, i) => { formation[i] = id; });
+  const squads = emptySquads();
+  START.officers.slice(0, FORMATION_SIZE).forEach((id, i) => { squads[0][i] = id; });
   return {
     createdAt: now, turn: 0, ap: ACTION.max, res: { ...START_RESOURCES }, sites: newSites(), office: OFFICE.start, home: HOME.start,
-    gold: START.gold, fame: START.fame, shards: {}, owned: [...START.officers], formation, captured: []
+    gold: START.gold, fame: START.fame, shards: {}, owned: [...START.officers], squads, captured: []
   };
 }
 
@@ -167,13 +167,15 @@ export function exchange(s: GameState): GameState {
 
 /* ---------- 주점 뽑기 ---------- */
 
-/** 장수를 들인다. 편성에 빈 칸이 있으면 바로 넣는다 */
+/** 장수를 들인다. 열린 부대에 빈 칸이 있으면 바로 넣는다 (선봉부터) */
 export function addOfficer(s: GameState, id: string): GameState {
   if (s.owned.includes(id) || !OFFICERS[id]) return s;
-  const formation = [...s.formation];
-  const empty = formation.indexOf(null);
-  if (empty >= 0) formation[empty] = id;
-  return { ...s, owned: [...s.owned, id], formation };
+  const added = { ...s, owned: [...s.owned, id] };
+  for (let q = 0; q < openSquads(s); q++) {
+    const next = toggleFormation(added, id, q);
+    if (next !== added) return next;
+  }
+  return added;
 }
 
 /** 뽑기 표: 장수마다 나올 확률 (등급 확률을 그 등급 장수 수로 나눈다) */
@@ -211,30 +213,45 @@ export function drawOfficer(s: GameState, rand: Random): DrawResult | null {
   return { state: { ...paid, shards: { ...s.shards, [id]: (s.shards[id] ?? 0) + 1 } }, id, isNew: false };
 }
 
-/** 편성: 장수를 누르면 빠지고, 빠져 있으면 첫 빈 칸에 들어간다 */
-export function toggleFormation(s: GameState, id: string): GameState {
+/* ---------- 편성: 부대 2개 (선봉, 본대) ---------- */
+
+const emptySquads = () => SQUADS.map(() => Array<string | null>(FORMATION_SIZE).fill(null));
+
+/** 쓸 수 있는 부대 수 (부대 수만큼, 최대 편성 부대 수) */
+export const openSquads = (s: GameState) => Math.min(SQUADS.length, troops(s));
+
+/** 그 장수가 들어 있는 부대 번호 (없으면 -1) */
+export const squadOf = (s: GameState, id: string) => s.squads.findIndex(q => q.includes(id));
+
+/** 편성: 이미 어느 부대에 있으면 빠지고, 없으면 squad 부대의 첫 빈 칸에 들어간다 */
+export function toggleFormation(s: GameState, id: string, squad = 0): GameState {
   if (!s.owned.includes(id)) return s;
-  const formation = [...s.formation];
-  const at = formation.indexOf(id);
-  if (at >= 0) formation[at] = null;
+  const squads = s.squads.map(q => [...q]);
+  const at = squadOf(s, id);
+  if (at >= 0) squads[at][squads[at].indexOf(id)] = null;
   else {
-    const empty = formation.indexOf(null);
+    if (squad >= openSquads(s)) return s;
+    const empty = squads[squad].indexOf(null);
     if (empty < 0) return s;
-    formation[empty] = id;
+    squads[squad][empty] = id;
   }
-  return { ...s, formation };
+  return { ...s, squads };
 }
 
 /** 편성 칸 하나를 비운다 */
-export function clearSlot(s: GameState, slot: number): GameState {
-  if (!s.formation[slot]) return s;
-  const formation = [...s.formation];
-  formation[slot] = null;
-  return { ...s, formation };
+export function clearSlot(s: GameState, squad: number, slot: number): GameState {
+  if (!s.squads[squad]?.[slot]) return s;
+  const squads = s.squads.map(q => [...q]);
+  squads[squad][slot] = null;
+  return { ...s, squads };
 }
 
-/** 출진할 장수 (빈 칸은 건너뛰고 앞으로 당긴다) */
-export const sortieTeam = (s: GameState) => s.formation.filter((id): id is string => !!id);
+/** 부대 하나의 출진 장수 (빈 칸은 건너뛰고 앞으로 당긴다) */
+export const squadTeam = (s: GameState, squad: number) => (s.squads[squad] ?? []).filter((id): id is string => !!id);
+
+/** 출진: 열린 부대들의 장수 [선봉, 본대]. 빈 부대는 빠진다 */
+export const sortieTeams = (s: GameState) =>
+  Array.from({ length: openSquads(s) }, (_, q) => squadTeam(s, q)).filter(t => t.length > 0);
 
 /** 전투 결과 반영: 이기면 그 성을 점령하고 명성이 오른다 (이미 점령했으면 그대로) */
 export function applyBattle(s: GameState, castle: CastleId, outcome: Outcome): GameState {
@@ -243,7 +260,8 @@ export function applyBattle(s: GameState, castle: CastleId, outcome: Outcome): G
 }
 
 /**
- * 예전 저장(2~5판, 실제 시간으로 자원이 쌓이던 때)을 6판으로 옮긴다.
+ * 예전 저장을 지금 판으로 옮긴다. 6판은 편성 하나를 선봉으로만 바꾼다.
+ * 2~5판(실제 시간으로 자원이 쌓이던 때)은 아래처럼:
  * 장수·기억 조각·편성·점령·금화·명성은 살리고, 내정(자원·자원지·관청·본거지·턴)은 새로 시작한다.
  * 자원 크기가 바뀌어서(수백 → 한 달에 1~3) 예전 자원을 그대로 두면 너무 쉬워진다.
  */
@@ -254,13 +272,19 @@ export function fromOld(old: unknown, now: number, version: number): GameState |
   const captured = Array.isArray(o.captured) ? o.captured.filter((c): c is CastleId => typeof c === "string" && c in CASTLES) : [];
   // 4판까지는 점령해도 명성이 안 올랐다 → 점령한 성만큼 채워 준다
   const fame = (typeof o.fame === "number" ? o.fame : START.fame) + (version <= 4 ? captured.reduce((n, c) => n + CASTLES[c].fame, 0) : 0);
+  // 6판은 이미 턴 방식 내정이라 내정을 살린다
+  const keep = version >= 6 ? (({ formation: _f, ...rest }) => rest)(o as Partial<GameState> & { formation?: unknown }) : {};
   const next: GameState = {
     ...fresh,
+    ...keep,
     gold: typeof o.gold === "number" ? o.gold : START.gold,
     fame,
     shards: o.shards && typeof o.shards === "object" ? o.shards : {},
     owned: Array.isArray(o.owned) ? o.owned : fresh.owned,
-    formation: Array.isArray(o.formation) ? o.formation : fresh.formation,
+    // 6판까지는 편성이 하나 (formation) → 선봉으로
+    squads: Array.isArray(o.squads) ? o.squads
+      : Array.isArray((o as { formation?: unknown }).formation) ? [(o as { formation: (string | null)[] }).formation, ...fresh.squads.slice(1)]
+        : fresh.squads,
     captured
   };
   return isGameState(next) ? next : null;
@@ -282,7 +306,8 @@ export function isGameState(v: unknown): v is GameState {
     typeof s.fame === "number" && Number.isFinite(s.fame) &&
     !!s.shards && typeof s.shards === "object" && Object.entries(s.shards).every(([k, v]) => k in OFFICERS && Number.isInteger(v) && v >= 0) &&
     ids(s.owned) &&
-    Array.isArray(s.formation) && s.formation.length === FORMATION_SIZE &&
-    s.formation.every(x => x === null || (typeof x === "string" && s.owned!.includes(x))) &&
+    Array.isArray(s.squads) && s.squads.length === SQUADS.length &&
+    s.squads.every(q => Array.isArray(q) && q.length === FORMATION_SIZE && q.every(x => x === null || (typeof x === "string" && s.owned!.includes(x)))) &&
+    new Set(s.squads.flat().filter(Boolean)).size === s.squads.flat().filter(Boolean).length &&
     Array.isArray(s.captured) && s.captured.every(c => typeof c === "string" && c in CASTLES);
 }

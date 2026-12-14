@@ -4,7 +4,7 @@ import { CASTLES, FAME_GAIN, FAME_LIMITS, START, TAVERN } from "../src/data/home
 import { OFFICERS } from "../src/data/officers";
 import {
   addOfficer, applyBattle, canDraw, canExchange, canTakeMoreCastles, castleLimit, clearSlot, drawOfficer, drawTable, exchange, fameForNext,
-  newGame, sortieTeam, toggleFormation, troops
+  newGame, openSquads, sortieTeams, squadOf, toggleFormation, troops
 } from "../src/rules/game";
 import { makeRandom } from "../src/rules/random";
 
@@ -15,7 +15,7 @@ describe("본거지: 뽑기·편성·점령", () => {
   it("처음엔 관우 한 명, 자원, 금화, 명성, 부대 1개", () => {
     const s = newGame(0);
     expect(s.owned).toEqual(["guanyu"]);
-    expect(s.formation).toEqual(["guanyu", null, null]);
+    expect(s.squads).toEqual([["guanyu", null, null], [null, null, null]]);
     expect(s.res).toEqual(START_RESOURCES);
     expect(s.gold).toBe(START.gold);
     expect(s.fame).toBe(START.fame);
@@ -35,7 +35,7 @@ describe("본거지: 뽑기·편성·점령", () => {
     expect(r.isNew).toBe(true);
     expect(r.state.gold).toBe(START.gold - TAVERN.drawCost);
     expect(r.state.ap).toBe(ACTION.max - ACTION.cost.draw);
-    expect(r.state.formation).toEqual(["guanyu", r.id, null]);
+    expect(r.state.squads[0]).toEqual(["guanyu", r.id, null]);
   });
 
   it("이미 있는 장수가 나오면 기억 조각 +1", () => {
@@ -76,14 +76,32 @@ describe("본거지: 뽑기·편성·점령", () => {
 
   it("편성: 누르면 빠지고 다시 누르면 첫 빈 칸에", () => {
     let s = addOfficer(addOfficer(newGame(0), "zhaoyun"), "zhangfei");
-    expect(sortieTeam(s)).toEqual(["guanyu", "zhaoyun", "zhangfei"]);
+    expect(sortieTeams(s)).toEqual([["guanyu", "zhaoyun", "zhangfei"]]);
     s = toggleFormation(s, "guanyu");
-    expect(s.formation).toEqual([null, "zhaoyun", "zhangfei"]);
-    expect(sortieTeam(s)).toEqual(["zhaoyun", "zhangfei"]);
-    s = clearSlot(s, 2);
+    expect(s.squads[0]).toEqual([null, "zhaoyun", "zhangfei"]);
+    expect(sortieTeams(s)).toEqual([["zhaoyun", "zhangfei"]]);
+    s = clearSlot(s, 0, 2);
     s = toggleFormation(s, "zhangfei");
-    expect(s.formation).toEqual(["zhangfei", "zhaoyun", null]);
+    expect(s.squads[0]).toEqual(["zhangfei", "zhaoyun", null]);
     expect(toggleFormation(s, "caocao")).toBe(s);
+  });
+
+  it("본대는 부대가 2개(본거지 3레벨)일 때만 열린다", () => {
+    let s = addOfficer(addOfficer(newGame(0), "zhaoyun"), "zhangfei");
+    s = addOfficer(s, "lubu"); // 선봉이 꽉 찼고 본대는 닫혀 있다 → 편성 밖
+    expect(openSquads(s)).toBe(1);
+    expect(squadOf(s, "lubu")).toBe(-1);
+    expect(toggleFormation(s, "lubu", 1)).toBe(s);
+    s = { ...s, home: 3 };
+    expect(openSquads(s)).toBe(2);
+    s = toggleFormation(s, "lubu", 1);
+    expect(s.squads[1]).toEqual(["lubu", null, null]);
+    expect(sortieTeams(s)).toEqual([["guanyu", "zhaoyun", "zhangfei"], ["lubu"]]);
+    // 같은 장수는 한 부대에만: 누르면 빠진다
+    s = toggleFormation(s, "lubu", 0);
+    expect(squadOf(s, "lubu")).toBe(-1);
+    // 본대가 열리면 새로 들어온 장수는 빈 본대로
+    expect(addOfficer(s, "machao").squads[1]).toEqual(["machao", null, null]);
   });
 
   it("이기면 신야 점령, 부대 +1. 지거나 비기면 그대로", () => {
