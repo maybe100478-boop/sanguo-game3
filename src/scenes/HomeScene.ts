@@ -1,130 +1,273 @@
 import Phaser from "phaser";
-import { ACTION, RESOURCE_IDS, RESOURCES } from "../data/economy";
-import { CASTLES, SQUADS, type CastleId, type CastleInfo } from "../data/home";
-import { OFFICERS } from "../data/officers";
+import { ACTION, RESOURCE_IDS, RESOURCES, SITE_IDS, SITES, type SiteId } from "../data/economy";
+import { CASTLES, type CastleId, type CastleInfo } from "../data/home";
 import { FONT, FONT_PLAIN, SCREEN } from "../data/screen";
 import { dateOf } from "../rules/economy";
-import { canAttack, castleLimit, fameForNext, needsFirstBuild, nextTarget, openSquads, sortie, sortieTeams, squadTeam, troops } from "../rules/game";
+import {
+  baseOf, bases, canAttack, castleLimit, fameForNext, needsFirstBuild, nextTarget, sortie, sortieTeams, squadTeam, troops, type BaseId
+} from "../rules/game";
 import { newSeed } from "../rules/random";
-import { unlockAudio } from "../sound";
+import { playTurn, unlockAudio } from "../sound";
 import { getState, setState } from "../store";
 import { showBuildings } from "../ui/buildings";
+import { showOfficePopup, showSitePopup } from "../ui/buildingPopup";
 import { showFormation } from "../ui/formation";
 import { closePopup } from "../ui/popup";
 import { showTavern } from "../ui/tavern";
 import { askEndTurn } from "../ui/turn";
-import { makeButton, type Button } from "./button";
+import { makeButton, onTap, type Button } from "./button";
+import { drawBuilding, drawGround, type TownBuilding } from "./townArt";
 
-/** 본거지 레벨마다 한 줄 설명 (외형 변화는 도트 그림이 오면 그림으로) */
-const LOOKS = ["", "허름한 주막 터. 여기서 천하를 노린다.", "천막 옆에 목책이 섰다.", "흙벽과 망루를 갖춘 본거지."];
-const AP_W = 560;
+/** 마을 땅 (그림 영역) */
+const MAP = { x: 16, y: 196, w: 688, h: 860 };
+/** 건물 자리 (가운데 관청, 네 모서리 자원지, 아래 주점·병영) */
+const SPOTS: Record<TownBuilding, { x: number; y: number }> = {
+  office: { x: 360, y: 500 },
+  farm: { x: 170, y: 350 }, lumber: { x: 550, y: 350 },
+  quarry: { x: 170, y: 690 }, mine: { x: 550, y: 690 },
+  tavern: { x: 200, y: 930 }, barracks: { x: 520, y: 930 }
+};
+const ROADS: [number, number, number, number][] = [
+  [360, 500, 170, 350], [360, 500, 550, 350], [360, 500, 170, 690], [360, 500, 550, 690],
+  [360, 500, 360, 1050], [360, 930, 200, 930], [360, 930, 520, 930]
+];
+const AP_W = 330;
 
-/** 본거지 (임시 화면): 날짜·행동력, 자원, 내정, 주점, 편성, 출진, 턴 종료. 건물 도트 그림이 오면 이 화면을 바꾼다 */
+type Plot = { g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; badge: Phaser.GameObjects.Text; zone: Phaser.GameObjects.Zone };
+
+/** 본거지: 마을 그림. 건물을 눌러 짓고 올린다. 점령한 성은 위의 탭으로 본다 */
 export class HomeScene extends Phaser.Scene {
-  private title!: Phaser.GameObjects.Text;
+  private base: BaseId = "home";
+  private plots = new Map<TownBuilding, Plot>();
   private date!: Phaser.GameObjects.Text;
-  private look!: Phaser.GameObjects.Text;
   private apBar!: Phaser.GameObjects.Rectangle;
   private apText!: Phaser.GameObjects.Text;
   private resText: Phaser.GameObjects.Text[] = [];
+  private goldText!: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
-  private team!: Phaser.GameObjects.Text;
+  private tabs: Phaser.GameObjects.GameObject[] = [];
   private notice!: Phaser.GameObjects.Text;
-  private tutorial!: Phaser.GameObjects.Text;
+  private arrow!: Phaser.GameObjects.Text;
   private sortieBtn: Button | null = null;
+  /** 바뀐 걸 알아채려고 기억해 둔다 (레벨이 오르면 먼지, 턴이 넘어가면 연출) */
+  private seen = new Map<string, number>();
+  private seenTurn = -1;
 
   constructor() { super("home"); }
 
   create() {
     const { width } = SCREEN;
-    const cx = width / 2;
-    this.sortieBtn = null;
+    this.plots.clear();
     this.resText = [];
-    this.date = this.add.text(cx, 42, "", { fontFamily: FONT, fontSize: "30px", color: "#c9b994" }).setOrigin(0.5);
-    this.title = this.add.text(cx, 104, "", { fontFamily: FONT, fontSize: "64px", color: "#f3d98f", stroke: "#6b2416", strokeThickness: 6 }).setOrigin(0.5);
-    this.look = this.add.text(cx, 168, "", { fontFamily: FONT, fontSize: "26px", color: "#c9b994" }).setOrigin(0.5);
+    this.tabs = [];
+    this.sortieBtn = null;
+    this.seen.clear();
+    this.seenTurn = -1;
+    if (!bases(getState()).includes(this.base)) this.base = "home";
 
-    // 행동력 막대
-    this.add.rectangle(cx - AP_W / 2, 214, AP_W, 30, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x4a3b28);
-    this.apBar = this.add.rectangle(cx - AP_W / 2 + 2, 214, AP_W - 4, 24, 0xd9a03a).setOrigin(0, 0.5);
-    this.apText = this.add.text(cx, 214, "", { fontFamily: FONT_PLAIN, fontSize: "20px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
-
-    // 자원 4칸
-    this.add.rectangle(cx, 342, 660, 192, 0x120f0b, 0.85).setStrokeStyle(2, 0x4a3b28);
+    // 위: 날짜 · 행동력 / 자원 / 명성·부대
+    this.add.rectangle(width / 2, 92, width, 184, 0x1b1712);
+    this.date = this.add.text(24, 34, "", { fontFamily: FONT, fontSize: "34px", color: "#f3d98f" }).setOrigin(0, 0.5);
+    this.add.rectangle(width - 24 - AP_W, 34, AP_W, 30, 0x120f0b).setOrigin(0, 0.5).setStrokeStyle(2, 0x4a3b28);
+    this.apBar = this.add.rectangle(width - 22 - AP_W, 34, AP_W - 4, 24, 0xd9a03a).setOrigin(0, 0.5);
+    this.apText = this.add.text(width - 24 - AP_W / 2, 34, "", { fontFamily: FONT_PLAIN, fontSize: "20px", color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setOrigin(0.5);
     RESOURCE_IDS.forEach((k, i) => {
-      const x = cx - 247 + i * 165;
-      this.add.text(x, 280, RESOURCES[k].mark, { fontFamily: FONT, fontSize: "32px", color: "#d9b048" }).setOrigin(0.5);
-      this.resText.push(this.add.text(x, 322, "", { fontFamily: FONT_PLAIN, fontSize: "32px", color: "#f1e4c8" }).setOrigin(0.5));
-      this.add.text(x, 358, RESOURCES[k].name, { fontFamily: FONT_PLAIN, fontSize: "20px", color: "#8a7c66" }).setOrigin(0.5);
+      const x = 30 + i * 136;
+      this.add.text(x, 96, RESOURCES[k].mark, { fontFamily: FONT, fontSize: "30px", color: "#d9b048" }).setOrigin(0, 0.5);
+      this.resText.push(this.add.text(x + 40, 96, "", { fontFamily: FONT_PLAIN, fontSize: "30px", color: "#f1e4c8" }).setOrigin(0, 0.5));
     });
-    this.status = this.add.text(cx, 400, "", { fontFamily: FONT_PLAIN, fontSize: "23px", color: "#c9b994" }).setOrigin(0.5);
-    this.team = this.add.text(cx, 482, "", { fontFamily: FONT_PLAIN, fontSize: "23px", color: "#c9b994", align: "center", lineSpacing: 4 }).setOrigin(0.5);
+    this.add.text(574, 96, "金", { fontFamily: FONT, fontSize: "30px", color: "#f3d98f" }).setOrigin(0, 0.5);
+    this.goldText = this.add.text(614, 96, "", { fontFamily: FONT_PLAIN, fontSize: "30px", color: "#f1e4c8" }).setOrigin(0, 0.5);
+    this.status = this.add.text(24, 150, "", { fontFamily: FONT_PLAIN, fontSize: "22px", color: "#c9b994" }).setOrigin(0, 0.5);
 
-    const refresh = () => this.refresh();
-    makeButton(this, cx, 572, 480, 96, "내정 · 건물", () => { unlockAudio(); showBuildings(refresh); }, 38);
-    this.tutorial = this.add.text(cx + 220, 534, "튜토리얼", {
-      fontFamily: FONT_PLAIN, fontSize: "20px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 10, y: 4 }
-    }).setOrigin(0.5).setDepth(2);
-    makeButton(this, cx, 682, 480, 96, "주점 · 장수 뽑기", () => { unlockAudio(); showTavern(refresh); }, 38);
-    makeButton(this, cx, 792, 480, 96, "편성", () => { unlockAudio(); showFormation(refresh); }, 38);
-    this.notice = this.add.text(cx, 1010, "", {
-      fontFamily: FONT_PLAIN, fontSize: "24px", color: "#e0b84a", align: "center", lineSpacing: 6, wordWrap: { width: 640, useAdvancedWrap: true }
+    // 마을
+    drawGround(this, MAP.x, MAP.y, MAP.w, MAP.h, ROADS);
+    for (const kind of Object.keys(SPOTS) as TownBuilding[]) this.plots.set(kind, this.makePlot(kind));
+    this.arrow = this.add.text(0, 0, "▼ 무료", {
+      fontFamily: FONT_PLAIN, fontSize: "26px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 10, y: 4 }
+    }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({ targets: this.arrow, y: "+=12", duration: 450, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+
+    // 아래: 안내 + 버튼
+    this.add.rectangle(width / 2, 1168, width, 224, 0x1b1712);
+    this.notice = this.add.text(width / 2, 1094, "", {
+      fontFamily: FONT_PLAIN, fontSize: "22px", color: "#e0b84a", align: "center", lineSpacing: 4, wordWrap: { width: 680, useAdvancedWrap: true }
     }).setOrigin(0.5);
-    makeButton(this, 200, 1190, 260, 84, "처음으로", () => this.scene.start("title"), 30);
-    makeButton(this, 520, 1190, 300, 84, "턴 종료 ▶", () => { unlockAudio(); askEndTurn("남은 행동력은 다음 달로 넘어가지 않는다.", refresh); }, 34);
+    const refresh = () => this.refresh();
+    makeButton(this, 452, 1200, 250, 92, "턴 종료 ▶", () => { unlockAudio(); askEndTurn("남은 행동력은 다음 달로 넘어가지 않는다.", refresh); }, 34);
+    makeButton(this, 640, 1200, 120, 92, "처음", () => this.scene.start("title"), 28);
 
     this.events.once("shutdown", () => closePopup());
     this.refresh();
   }
 
-  /** 글자와 출진 버튼을 다시 그린다 (창에서 바뀔 때마다) */
+  /* ---------- 마을 건물 ---------- */
+
+  private makePlot(kind: TownBuilding): Plot {
+    const { x, y } = SPOTS[kind];
+    const g = this.add.graphics({ x, y }).setDepth(y / 100);
+    const label = this.add.text(x, y + 54, "", {
+      fontFamily: FONT_PLAIN, fontSize: "22px", color: "#ffffff", stroke: "#1b1712", strokeThickness: 5
+    }).setOrigin(0.5, 0).setDepth(15);
+    // 관청은 층이 올라가니 레벨 표는 오른쪽 아래에
+    const badge = this.add.text(kind === "office" ? x + 92 : x + 58, kind === "office" ? y + 20 : y - 70, "", {
+      fontFamily: FONT_PLAIN, fontSize: "20px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 8, y: 2 }
+    }).setOrigin(0.5).setDepth(16);
+    const zone = this.add.zone(x, y - 10, 180, 170);
+    onTap(zone, () => { unlockAudio(); this.tapBuilding(kind); });
+    return { g, label, badge, zone };
+  }
+
+  private tapBuilding(kind: TownBuilding) {
+    const refresh = () => this.refresh();
+    if (kind === "office") showOfficePopup(this.base, refresh);
+    else if (kind === "tavern") showTavern(refresh);
+    else if (kind === "barracks") showFormation(refresh);
+    else showSitePopup(this.base, kind as SiteId, refresh);
+  }
+
+  /** 건물 레벨 (주점·병영은 늘 1) */
+  private levelOf(kind: TownBuilding): number {
+    const b = baseOf(getState(), this.base);
+    if (kind === "office") return b.office;
+    if (kind === "tavern" || kind === "barracks") return 1;
+    return b.sites[kind];
+  }
+
+  private drawPlots() {
+    const home = this.base === "home";
+    let arrowAt: { x: number; y: number } | null = null;
+    for (const [kind, p] of this.plots) {
+      const visible = home || (kind !== "tavern" && kind !== "barracks");
+      for (const o of [p.g, p.label, p.badge]) o.setVisible(visible);
+      if (visible) p.zone.setInteractive(); else p.zone.disableInteractive();
+      if (!visible) continue;
+      const lv = this.levelOf(kind);
+      drawBuilding(p.g, kind, lv);
+      const name = kind === "office" ? "관청" : kind === "tavern" ? "주점" : kind === "barracks" ? "병영 · 편성" : SITES[kind as SiteId].name;
+      p.label.setText(lv === 0 ? `${name} (빈 땅)` : name);
+      p.badge.setText(kind === "tavern" || kind === "barracks" || lv === 0 ? "" : `Lv${lv}`).setVisible(lv > 0 && kind !== "tavern" && kind !== "barracks");
+      if (lv === 0 && !arrowAt) arrowAt = SPOTS[kind];
+      // 레벨이 올랐으면 먼지 + 통통
+      const key = `${this.base}:${kind}`;
+      const before = this.seen.get(key);
+      if (before !== undefined && lv > before) this.buildEffect(kind);
+      this.seen.set(key, lv);
+    }
+    this.arrow.setVisible(!!arrowAt);
+    if (arrowAt) this.arrow.setPosition(arrowAt.x, arrowAt.y - 100);
+  }
+
+  private buildEffect(kind: TownBuilding) {
+    const { x, y } = SPOTS[kind];
+    const p = this.plots.get(kind)!;
+    this.tweens.add({ targets: p.g, scaleX: { from: 0.6, to: 1 }, scaleY: { from: 1.3, to: 1 }, duration: 380, ease: "Back.easeOut" });
+    for (let i = 0; i < 10; i++) {
+      const puff = this.add.circle(x + (Math.random() - 0.5) * 120, y + 20, 10 + Math.random() * 12, 0xd8c8a0, 0.8).setDepth(18);
+      this.tweens.add({ targets: puff, y: puff.y - 30 - Math.random() * 40, x: puff.x + (Math.random() - 0.5) * 60, alpha: 0, scale: 1.8, duration: 600 + Math.random() * 300, onComplete: () => puff.destroy() });
+    }
+    const up = this.add.text(x, y - 90, "레벨 업!", { fontFamily: FONT, fontSize: "34px", color: "#ffd75a", stroke: "#1b1712", strokeThickness: 6 }).setOrigin(0.5).setDepth(19);
+    this.tweens.add({ targets: up, y: y - 140, alpha: 0, duration: 1000, delay: 300, onComplete: () => up.destroy() });
+  }
+
+  /** 턴이 넘어갔다: 날짜를 크게 보여 주고, 자원지마다 들어온 양을 띄운다 */
+  private turnEffect() {
+    playTurn();
+    const s = getState();
+    const banner = this.add.text(SCREEN.width / 2, 620, dateOf(s.turn).text, {
+      fontFamily: FONT, fontSize: "88px", color: "#f3d98f", stroke: "#1b1712", strokeThickness: 10
+    }).setOrigin(0.5).setDepth(30).setAlpha(0);
+    this.tweens.add({ targets: banner, alpha: 1, x: { from: SCREEN.width / 2 - 80, to: SCREEN.width / 2 }, duration: 300, yoyo: true, hold: 700, onComplete: () => banner.destroy() });
+    const b = baseOf(s, this.base);
+    for (const id of SITE_IDS) {
+      if (b.sites[id] <= 0) continue;
+      const { x, y } = SPOTS[id];
+      const t = this.add.text(x, y - 60, `+${b.sites[id]} ${RESOURCES[SITES[id].makes].mark}`, {
+        fontFamily: FONT_PLAIN, fontSize: "34px", color: "#ffe680", stroke: "#1b1712", strokeThickness: 7
+      }).setOrigin(0.5).setDepth(25);
+      this.tweens.add({ targets: t, y: y - 130, alpha: 0, delay: 400, duration: 1100, onComplete: () => t.destroy() });
+    }
+  }
+
+  /* ---------- 거점 탭 ---------- */
+
+  private drawTabs() {
+    this.tabs.forEach(t => t.destroy());
+    this.tabs = [];
+    const list = bases(getState());
+    const names = list.map(b => (b === "home" ? "본거지" : CASTLES[b].name));
+    const w = 120, gap = 8;
+    // 오른쪽 위: [본거지] [신야] … [목록]
+    let x = SCREEN.width - 24 - (list.length > 1 ? list.length * (w + gap) : 0) - 100;
+    if (list.length > 1) {
+      list.forEach((b, i) => {
+        const on = b === this.base;
+        const box = this.add.rectangle(x + w / 2, 150, w, 44, on ? 0xf3d98f : 0x2a221a).setStrokeStyle(2, 0x6b5a40);
+        const t = this.add.text(x + w / 2, 150, names[i], { fontFamily: FONT_PLAIN, fontSize: "22px", color: on ? "#1b1712" : "#c9b994" }).setOrigin(0.5);
+        onTap(box, () => { this.base = b; this.refresh(); });
+        this.tabs.push(box, t);
+        x += w + gap;
+      });
+    }
+    const listBox = this.add.rectangle(SCREEN.width - 74, 150, 100, 44, 0x2a221a).setStrokeStyle(2, 0x6b5a40);
+    const listText = this.add.text(SCREEN.width - 74, 150, "목록", { fontFamily: FONT_PLAIN, fontSize: "22px", color: "#c9b994" }).setOrigin(0.5);
+    onTap(listBox, () => { unlockAudio(); showBuildings(() => this.refresh(), this.base); });
+    this.tabs.push(listBox, listText);
+  }
+
+  /* ---------- 다시 그리기 ---------- */
+
   private refresh() {
     const s = getState();
-    const cx = SCREEN.width / 2;
+    if (!bases(s).includes(this.base)) this.base = "home";
     this.date.setText(dateOf(s.turn).text);
-    this.title.setText(`본거지 ${s.home}레벨`);
-    this.look.setText(LOOKS[s.home] ?? "");
     this.apBar.width = (AP_W - 4) * (s.ap / ACTION.max);
-    this.apText.setText(`행동력 ${s.ap} / ${ACTION.max}`);
+    this.apText.setText(`행동력 ${s.ap}`);
     RESOURCE_IDS.forEach((k, i) => this.resText[i].setText(String(s.res[k])));
-    const castles = s.captured.map(c => CASTLES[c].name).join(", ") || "없음";
-    this.status.setText(`명성 ${s.fame}  ·  금화 ${s.gold}  ·  부대 ${troops(s)}  ·  점령 ${castles}`);
-    // 부대별 출전 장수 (본대는 열렸을 때만)
-    const line = (q: number) => `${SQUADS[q]}: ${squadTeam(s, q).map(id => OFFICERS[id].name).join(" · ") || "없음"}`;
-    this.team.setText(Array.from({ length: openSquads(s) }, (_, q) => line(q)).join("\n"));
-    this.tutorial.setVisible(needsFirstBuild(s));
+    this.goldText.setText(String(s.gold));
+    this.status.setText(`명성 ${s.fame} · 부대 ${troops(s)}`);
+    this.drawTabs();
+    this.drawPlots();
+    if (this.seenTurn >= 0 && s.turn > this.seenTurn) this.turnEffect();
+    this.seenTurn = s.turn;
+    this.drawSortie();
+  }
 
+  private drawSortie() {
+    const s = getState();
     this.sortieBtn?.destroy();
     this.sortieBtn = null;
-    // 다음 공략 목표 (신야 → 양양 → …)
+    if (needsFirstBuild(s)) { this.notice.setText("화살표가 가리키는 빈 땅을 눌러 건물을 지어 보자. 처음 짓기는 무료다."); return; }
     const castle = nextTarget(s);
     if (!castle) { this.notice.setText("지금 있는 성을 모두 점령했다! 다음 성은 준비 중…"); return; }
     const check = canAttack(s, castle);
     const info: CastleInfo = CASTLES[castle];
     const needs = info.needs ? `${CASTLES[info.needs.base as CastleId].name} 관청 ${info.needs.office}레벨` : "";
     const messages: Record<typeof check, string> = {
-      ok: squadTeam(s, 1).length === 0 ? "본대가 비어 있다. 「편성」에서 본대에도 장수를 넣자." : "",
+      ok: squadTeam(s, 1).length === 0 ? "본대가 비어 있다. 병영에서 본대에도 장수를 넣자." : `${info.name}을 공략할 수 있다!`,
       ap: "행동력이 모자라 출진할 수 없다. 턴을 넘기자.",
-      troops: `${info.name}을 공략하려면 부대가 ${info.troops}개 필요하다 (지금 ${troops(s)}개).\n` +
-        (troops(s) < 2 ? "본거지를 3레벨까지 올리면 부대가 2개가 된다." : "성을 점령할 때마다 부대가 1개씩 는다."),
-      base: `${info.name}을 공략하려면 ${needs}이 필요하다.\n「내정」에서 성을 키우자.`,
-      fame: `성을 ${castleLimit(s.fame) + 1}개 가지려면 명성 ${fameForNext(s)}이 필요하다 (지금 ${s.fame}).`,
+      troops: `${info.name} 공략: 부대 ${info.troops}개 필요 (지금 ${troops(s)}개). ` +
+        (troops(s) < 2 ? "관청을 키워 본거지를 3레벨로!" : "성을 점령하면 부대가 는다."),
+      base: `${info.name} 공략: ${needs} 필요. 위의 탭에서 성을 키우자.`,
+      fame: `성을 ${castleLimit(s.fame) + 1}개 가지려면 명성 ${fameForNext(s)} 필요 (지금 ${s.fame}).`,
       locked: "",
       taken: ""
     };
-    this.notice.setText(needsFirstBuild(s) ? "먼저 「내정 · 건물」에서 자원지에 건물을 지어 보자.\n처음 짓기는 무료다." : messages[check]);
-    if (check === "ok" || check === "ap") {
-      this.sortieBtn = makeButton(this, cx, 902, 480, 100, `출진 · ${info.title}`, () => {
-        unlockAudio();
-        const now = getState();
-        if (canAttack(now, castle) === "ap") { askEndTurn("행동력이 모자라 출진할 수 없다.", () => this.refresh()); return; }
-        if (!sortieTeams(now).length) { this.notice.setText("편성에 장수를 넣어야 출진할 수 있다."); return; }
-        const next = sortie(now, castle);
-        if (next === now) return;
-        setState(next);
-        closePopup();
-        this.scene.start("battle", { seed: newSeed(), teams: sortieTeams(next), castle });
-      }, 38);
-    }
+    this.notice.setText(messages[check]);
+    const ready = check === "ok" || check === "ap";
+    this.sortieBtn = makeButton(this, 168, 1200, 300, 92, ready ? `출진 · ${info.name}` : `${info.name} (잠김)`, () => {
+      unlockAudio();
+      const now = getState();
+      const c = canAttack(now, castle);
+      if (c === "ap") { askEndTurn("행동력이 모자라 출진할 수 없다.", () => this.refresh()); return; }
+      if (c !== "ok") return;
+      if (!sortieTeams(now).length) { this.notice.setText("병영에서 장수를 편성해야 출진할 수 있다."); return; }
+      const next = sortie(now, castle);
+      if (next === now) return;
+      setState(next);
+      closePopup();
+      this.scene.start("battle", { seed: newSeed(), teams: sortieTeams(next), castle });
+    }, 32);
+    if (!ready) this.sortieBtn.box.setFillStyle(0x3a2a20).setAlpha(0.7);
   }
 }

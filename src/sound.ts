@@ -54,3 +54,18 @@ export function playCollect() {
   note(1175, 0, 0.08, "square", 0.06);
   note(1568, 0.06, 0.18, "square", 0.06);
 }
+
+/** 짓기·올리기: 낮게 "쿵" 두 번 */
+export function playBuild() {
+  unlockAudio();
+  note(130, 0, 0.12, "square", 0.12);
+  note(98, 0.1, 0.22, "square", 0.12);
+  note(523, 0.22, 0.2, "triangle", 0.1);
+}
+
+/** 턴이 넘어갈 때: 북 한 번 */
+export function playTurn() {
+  unlockAudio();
+  note(110, 0, 0.3, "triangle", 0.2);
+  note(165, 0.12, 0.35, "triangle", 0.12);
+}
