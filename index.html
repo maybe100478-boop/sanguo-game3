@@ -3,9 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 12/31 웹 공개 때 이 줄을 지운다 (그 전까지는 검색에 안 나오게) -->
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#120f0b">
   <title>천하통일</title>
+  <meta name="description" content="작은 주막 터에서 거병해 신야·양양·강릉을 손에 넣어라. 장수를 뽑고 마을을 키우는 삼국지 게임.">
+  <!-- 링크를 공유하면 보이는 제목·설명·그림 -->
+  <meta property="og:title" content="천하통일">
+  <meta property="og:description" content="작은 주막 터에서 거병해 형주를 손에 넣는 삼국지 게임">
+  <meta property="og:image" content="icons/icon-512.png">
+  <meta property="og:type" content="website">
+  <!-- 홈 화면에 추가하면 앱처럼 열린다 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
   <!-- 게임 화면 전체(720×1280 세로)는 Phaser가 그린다. HTML 창은 src/ui/ 에서 이 위에 띄운다 -->

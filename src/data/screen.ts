@@ -19,3 +19,6 @@ export const BATTLE_TIMING = {
   after: 260,
   cutIn: 1300
 } as const;
+
+/** 게임 판 번호 (시작 화면 왼쪽 아래). 출시할 때마다 올린다 */
+export const GAME_VERSION = "0.9.0";
