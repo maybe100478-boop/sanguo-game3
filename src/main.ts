@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import "./style.css";
 import { SCREEN } from "./data/screen";
 import { BattleScene } from "./scenes/BattleScene";
+import { EndingScene } from "./scenes/EndingScene";
 import { HomeScene } from "./scenes/HomeScene";
 import { TitleScene } from "./scenes/TitleScene";
 
@@ -15,7 +16,7 @@ const game = new Phaser.Game({
   height: SCREEN.height,
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [TitleScene, HomeScene, BattleScene]
+  scene: [TitleScene, HomeScene, BattleScene, EndingScene]
 });
 
 const params = new URLSearchParams(location.search);

@@ -150,6 +150,38 @@ export const OFFICERS: Record<string, Officer> = {
     id: "zhangliao", name: "장료", faction: "wei", grade: "myeongjang", art: "officer-zhangliao", attack: "melee",
     stats: { war: 92, lead: 92, def: 80, int: 78, spd: 84 },
     skill: { name: "위진소요진", chance: 0.3, power: 0.8, target: "all", line: "팔백 기면 십만 대군도 흔들 수 있다!", desc: "적 전체에게 피해" }
+  },
+  // ---- 12-16 추가: 강릉 수비 (적으로만) ----
+  xuhuang: {
+    id: "xuhuang", name: "서황", faction: "wei", grade: "myeongjang", art: "officer-xuhuang", attack: "melee",
+    stats: { war: 90, lead: 86, def: 82, int: 70, spd: 72 },
+    skill: { name: "장진도격", chance: 0.3, power: 1.8, target: "one", line: "대부(大斧) 한 자루면 포위도 뚫는다!", desc: "적 한 명에게 큰 피해" }
+  },
+  zhanghe: {
+    id: "zhanghe", name: "장합", faction: "wei", grade: "myeongjang", art: "officer-zhanghe", attack: "ranged",
+    stats: { war: 89, lead: 88, def: 78, int: 74, spd: 82 },
+    skill: { name: "교변진", chance: 0.3, power: 1.8, target: "one", line: "진형은 물처럼, 창끝은 바위처럼.", desc: "적 한 명에게 큰 피해" }
+  },
+  // ---- 12-16 추가: 무장 4명 (주점 뽑기, 맹획만 나오던 문제) ----
+  liaohua: {
+    id: "liaohua", name: "요화", faction: "shu", grade: "mujang", art: "officer-liaohua", attack: "melee",
+    stats: { war: 76, lead: 70, def: 72, int: 58, spd: 66 },
+    skill: { name: "선봉돌파", chance: 0.25, power: 1.5, target: "one", line: "황건 때부터 싸워 온 몸이다. 비켜라!", desc: "적 한 명에게 피해" }
+  },
+  madai: {
+    id: "madai", name: "마대", faction: "shu", grade: "mujang", art: "officer-madai", attack: "ranged",
+    stats: { war: 80, lead: 72, def: 68, int: 52, spd: 74 },
+    skill: { name: "기습 일격", chance: 0.25, power: 1.5, target: "one", line: "여기 있다! 누가 감히 나를 베겠느냐!", desc: "적 한 명에게 피해" }
+  },
+  panzhang: {
+    id: "panzhang", name: "반장", faction: "wu", grade: "mujang", art: "officer-panzhang", attack: "melee",
+    stats: { war: 80, lead: 68, def: 70, int: 50, spd: 64 },
+    skill: { name: "매복 습격", chance: 0.25, power: 1.5, target: "one", line: "수풀 속 매복은 내 전문이지.", desc: "적 한 명에게 피해" }
+  },
+  wenpin: {
+    id: "wenpin", name: "문빙", faction: "wei", grade: "mujang", art: "officer-wenpin", attack: "ranged",
+    stats: { war: 74, lead: 78, def: 80, int: 62, spd: 60 },
+    skill: { name: "강하 수비", chance: 0.25, power: 1.4, target: "one", line: "이 강을 지키는 한 아무도 건너지 못한다.", desc: "적 한 명에게 피해" }
   }
 };
 

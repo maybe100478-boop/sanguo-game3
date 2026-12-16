@@ -78,7 +78,8 @@ export class HomeScene extends Phaser.Scene {
     });
     this.add.text(574, 96, "金", { fontFamily: FONT, fontSize: "30px", color: "#f3d98f" }).setOrigin(0, 0.5);
     this.goldText = this.add.text(614, 96, "", { fontFamily: FONT_PLAIN, fontSize: "30px", color: "#f1e4c8" }).setOrigin(0, 0.5);
-    this.status = this.add.text(24, 150, "", { fontFamily: FONT_PLAIN, fontSize: "22px", color: "#c9b994" }).setOrigin(0, 0.5);
+    // 명성·부대는 행동력 막대 밑 오른쪽 (아래 줄은 거점 탭이 쓴다)
+    this.status = this.add.text(width - 24, 63, "", { fontFamily: FONT_PLAIN, fontSize: "18px", color: "#c9b994" }).setOrigin(1, 0.5);
 
     // 마을
     drawGround(this, MAP.x, MAP.y, MAP.w, MAP.h, ROADS);
@@ -196,9 +197,10 @@ export class HomeScene extends Phaser.Scene {
     this.tabs = [];
     const list = bases(getState());
     const names = list.map(b => (b === "home" ? "본거지" : CASTLES[b].name));
-    const w = 120, gap = 8;
-    // 오른쪽 위: [본거지] [신야] … [목록]
-    let x = SCREEN.width - 24 - (list.length > 1 ? list.length * (w + gap) : 0) - 100;
+    const gap = 8;
+    // 거점 탭 [본거지] [신야] … 은 왼쪽부터, [목록] 은 오른쪽 끝
+    const w = Math.min(130, (SCREEN.width - 48 - 100 - gap) / Math.max(1, list.length) - gap);
+    let x = 24;
     if (list.length > 1) {
       list.forEach((b, i) => {
         const on = b === this.base;
@@ -239,7 +241,12 @@ export class HomeScene extends Phaser.Scene {
     this.sortieBtn = null;
     if (needsFirstBuild(s)) { this.notice.setText("화살표가 가리키는 빈 땅을 눌러 건물을 지어 보자. 처음 짓기는 무료다."); return; }
     const castle = nextTarget(s);
-    if (!castle) { this.notice.setText("지금 있는 성을 모두 점령했다! 다음 성은 준비 중…"); return; }
+    if (!castle) {
+      // 1장 끝: 엔딩 다시 보기
+      this.notice.setText("1장 완료! 성을 더 키울 수 있다. 다음 장은 준비 중…");
+      this.sortieBtn = makeButton(this, 168, 1200, 300, 92, "엔딩 다시 보기", () => { unlockAudio(); this.scene.start("ending", { castle: "jiangling" }); }, 30);
+      return;
+    }
     const check = canAttack(s, castle);
     const info: CastleInfo = CASTLES[castle];
     const needs = info.needs ? `${CASTLES[info.needs.base as CastleId].name} 관청 ${info.needs.office}레벨` : "";

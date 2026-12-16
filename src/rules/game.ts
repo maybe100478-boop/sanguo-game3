@@ -4,7 +4,7 @@
 // 함수는 상태를 고치지 않고 새 상태를 돌려준다. 할 수 없는 행동이면 상태를 그대로 돌려준다.
 import { ACTION, EXCHANGE, HOME, OFFICE, RESOURCE_IDS, SITE, SITE_IDS, START_RESOURCES, type Resources, type SiteId } from "../data/economy";
 import type { GradeId } from "../data/grades";
-import { CASTLE_ORDER, CASTLES, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, SQUADS, START, TAVERN, type CastleId, type CastleInfo } from "../data/home";
+import { CASTLE_ORDER, CASTLES, CHAPTERS, FAME_GAIN, FAME_LIMITS, FORMATION_SIZE, SQUADS, START, TAVERN, type CastleId, type CastleInfo } from "../data/home";
 import { OFFICERS } from "../data/officers";
 import type { Outcome } from "./battle";
 import { addRes, canPay, monthlyIncome, newSites, pay, type Sites } from "./economy";
@@ -188,6 +188,12 @@ export function canAttack(s: GameState, castle: CastleId): AttackCheck {
 /** 다음 공략 목표: 아직 안 먹은 성 중 앞 성을 먹은 첫 성 (다 먹었으면 null) */
 export const nextTarget = (s: GameState): CastleId | null =>
   CASTLE_ORDER.find(c => !s.captured.includes(c) && canAttack(s, c) !== "locked") ?? null;
+
+/** 끝낸 장 수 (그 장의 마지막 성을 점령했으면 끝) */
+export const chaptersDone = (s: GameState) => CHAPTERS.filter(c => s.captured.includes(c.last as CastleId)).length;
+
+/** 이 성을 먹으면 장이 끝나나 (엔딩을 보여 줄 때) */
+export const chapterEndingAt = (castle: CastleId) => CHAPTERS.find(c => c.last === castle) ?? null;
 
 /** 출진: 행동력을 쓴다 (전투 결과는 applyBattle) */
 export function sortie(s: GameState, castle: CastleId): GameState {

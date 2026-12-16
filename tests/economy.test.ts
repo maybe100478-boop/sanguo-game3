@@ -4,7 +4,7 @@ import { CASTLES, START } from "../src/data/home";
 import { OFFICERS } from "../src/data/officers";
 import { dateOf, monthlyIncome } from "../src/rules/economy";
 import {
-  applyBattle, bases, baseOf, canAttack, nextTarget, siteMax, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
+  applyBattle, bases, baseOf, canAttack, chapterEndingAt, chaptersDone, nextTarget, siteMax, canUpgradeHome, canUpgradeOffice, canUpgradeSite, endTurn, needsFirstBuild, newGame, sortie, troops,
   totalIncome, upgradeHome, upgradeOffice, upgradeSite, type GameState
 } from "../src/rules/game";
 
@@ -164,15 +164,39 @@ describe("다음 성: 양양", () => {
     expect(canAttack({ ...t, ap: ACTION.max }, "xiangyang")).toBe("ok");
   });
 
-  it("양양을 먹으면 명성 +450, 7레벨까지 키울 수 있고, 더 갈 성은 없다", () => {
+  it("양양을 먹으면 명성 +450, 7레벨까지 키울 수 있고, 다음은 강릉", () => {
     const s = applyBattle(afterSinya(), "xiangyang", "win");
     expect(s.fame - afterSinya().fame).toBe(CASTLES.xiangyang.fame);
     expect(siteMax("xiangyang")).toBe(7);
     expect(bases(s)).toEqual(["home", "sinya", "xiangyang"]);
-    expect(nextTarget(s)).toBeNull();
+    expect(nextTarget(s)).toBe("jiangling");
   });
 
   it("양양 수비 장수는 모두 장수 데이터에 있다", () => {
     for (const id of CASTLES.xiangyang.enemies) expect(OFFICERS[id]?.id).toBe(id);
+  });
+});
+
+describe("1장: 강릉과 엔딩", () => {
+  it("양양 다음은 강릉. 강릉을 먹으면 1장 끝", () => {
+    let s = { ...rich(newGame(0)), office: OFFICE.maxLevel, home: HOME.maxLevel, fame: 1000 };
+    s = applyBattle(applyBattle(s, "sinya", "win"), "xiangyang", "win");
+    expect(nextTarget(s)).toBe("jiangling");
+    expect(troops(s)).toBe(4);
+    expect(canAttack({ ...s, ap: ACTION.max }, "jiangling")).toBe("base"); // 양양 관청 5레벨 필요
+    expect(chaptersDone(s)).toBe(0);
+    s = applyBattle(s, "jiangling", "win");
+    expect(chaptersDone(s)).toBe(1);
+    expect(chapterEndingAt("jiangling")?.title).toContain("1장");
+    expect(chapterEndingAt("sinya")).toBeNull();
+    expect(nextTarget(s)).toBeNull();
+  });
+
+  it("신야 150 + 양양 450 + 본거지 125 로 강릉 공략에 필요한 명성(성 3개)이 된다", () => {
+    expect(START.fame + 125 + CASTLES.sinya.fame + CASTLES.xiangyang.fame).toBeGreaterThanOrEqual(800);
+  });
+
+  it("모든 성의 수비 장수는 장수 데이터에 있다", () => {
+    for (const c of Object.values(CASTLES)) for (const id of c.enemies) expect(OFFICERS[id]?.id).toBe(id);
   });
 });

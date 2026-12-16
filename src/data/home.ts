@@ -16,7 +16,8 @@ export const TAVERN = {
   guests: [
     "zhaoyun", "zhangfei", "zhugeliang", "machao", "huangzhong", "lubu", "zhouyu",
     "sunce", "sunquan", "luxun", "dianwei", "xuchu",
-    "ganning", "weiyan", "guanping", "zhoucang", "caoren", "menghuo"
+    "ganning", "weiyan", "guanping", "zhoucang", "caoren",
+    "menghuo", "liaohua", "madai", "panzhang", "wenpin"
   ],
   /** 뽑기 한 번 금화 */
   drawCost: 10,
@@ -77,8 +78,17 @@ export const CASTLES = {
   xiangyang: {
     name: "양양", title: "양양 공략전", enemies: ["caoren", "xuchu", "zhangliao"], enemyBonus: 10,
     fame: 450, troops: 3, maxLevel: 7, after: "sinya", needs: { base: "sinya", office: 5 }
+  },
+  jiangling: {
+    name: "강릉", title: "강릉 공략전", enemies: ["caocao", "xuhuang", "zhanghe"], enemyBonus: 20,
+    fame: 700, troops: 4, maxLevel: 7, after: "xiangyang", needs: { base: "xiangyang", office: 5 }
   }
 } satisfies Record<string, CastleInfo>;
+
+/** 장(챕터): 마지막 성을 점령하면 그 장의 엔딩. 지금은 1장뿐 */
+export const CHAPTERS = [
+  { title: "1장 · 형주 평정", last: "jiangling", text: "신야에서 양양, 강릉까지. 형주의 요충지가 모두 그대의 깃발 아래 들어왔다." }
+] as const;
 
 /** 성 순서 (공략 차례) */
 export const CASTLE_ORDER = Object.keys(CASTLES) as (keyof typeof CASTLES)[];

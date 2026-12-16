@@ -8,7 +8,7 @@ import { OFFICERS, SINYA_BATTLE } from "../data/officers";
 import { BATTLE_TIMING, FONT, FONT_PLAIN, SCREEN, TILE } from "../data/screen";
 import { simulateBattle, type BattleEvent, type BattleResult, type Bonus, type Unit } from "../rules/battle";
 import { battleLog, eventLines, OUTCOME_TEXT, WAVE_NAMES } from "../rules/battleLog";
-import { applyBattle } from "../rules/game";
+import { applyBattle, chapterEndingAt } from "../rules/game";
 import { getState, setState } from "../store";
 import { intScale } from "../rules/pixel";
 import { playOutcome, unlockAudio } from "../sound";
@@ -61,12 +61,15 @@ export class BattleScene extends Phaser.Scene {
   private run = 0;
   private setup: BattleData = {};
   private title = SINYA_BATTLE.title;
+  /** 이번 승리로 장이 끝났다 → 엔딩 버튼 */
+  private chapterCleared = false;
   private allyLabel!: Phaser.GameObjects.Text;
 
   constructor() { super("battle"); }
 
   init(data: BattleData) {
     this.setup = data;
+    this.chapterCleared = false;
     const castle = data.castle ? CASTLES[data.castle] : null;
     this.title = castle?.title ?? SINYA_BATTLE.title;
     const teams = (data.teams?.length ? data.teams : [SINYA_BATTLE.allies]).map(t => t.map(id => OFFICERS[id]));
@@ -346,6 +349,7 @@ export class BattleScene extends Phaser.Scene {
       const after = applyBattle(before, castle, outcome);
       if (after !== before) {
         setState(after);
+        this.chapterCleared = !!chapterEndingAt(castle);
         this.add.text(SCREEN.width / 2, 580, `${CASTLES[castle].name} 점령! 부대 +1
 명성 +${after.fame - before.fame}`, {
           fontFamily: FONT, fontSize: "52px", color: "#fff3c4", stroke: "#000000", strokeThickness: 8, align: "center"
@@ -383,7 +387,9 @@ export class BattleScene extends Phaser.Scene {
       makeButton(this, 360, y, 216, 100, "로그 보기", () => {
         showLog(`${this.title} · ${OUTCOME_TEXT[this.result.outcome]}`, battleLog(this.result.events, this.result.units));
       }, 32),
-      this.setup.castle
+      this.chapterCleared
+        ? makeButton(this, 592, y, 216, 100, "엔딩 ▶", () => this.scene.start("ending", { castle: this.setup.castle }), 32)
+        : this.setup.castle
         ? makeButton(this, 592, y, 216, 100, "본거지로", () => this.scene.start("home"), 32)
         : makeButton(this, 592, y, 216, 100, "처음으로", () => this.scene.start("title"), 32)
     );
