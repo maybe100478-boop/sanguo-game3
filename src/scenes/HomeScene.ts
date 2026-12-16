@@ -15,6 +15,8 @@ import { showFormation } from "../ui/formation";
 import { closePopup } from "../ui/popup";
 import { showTavern } from "../ui/tavern";
 import { askEndTurn } from "../ui/turn";
+import { nextGuide } from "../rules/guide";
+import { showIntro } from "../ui/intro";
 import { makeButton, onTap, type Button } from "./button";
 import { drawBuilding, drawGround, type TownBuilding } from "./townArt";
 
@@ -47,13 +49,23 @@ export class HomeScene extends Phaser.Scene {
   private status!: Phaser.GameObjects.Text;
   private tabs: Phaser.GameObjects.GameObject[] = [];
   private notice!: Phaser.GameObjects.Text;
-  private arrow!: Phaser.GameObjects.Text;
+  /** 안내 화살표 (컨테이너를 옮기고, 안의 글자만 통통 튄다) */
+  private arrow!: Phaser.GameObjects.Container;
+  private arrowText!: Phaser.GameObjects.Text;
+  /** 마을 위 「목표」 띠 */
+  private goal!: Phaser.GameObjects.Text;
+  /** 거점 탭 가운데 자리 (안내 화살표가 가리킨다) */
+  private tabSpots = new Map<BaseId, { x: number; y: number }>();
+  /** 새 게임이면 첫 이야기 창 */
+  private intro = false;
   private sortieBtn: Button | null = null;
   /** 바뀐 걸 알아채려고 기억해 둔다 (레벨이 오르면 먼지, 턴이 넘어가면 연출) */
   private seen = new Map<string, number>();
   private seenTurn = -1;
 
   constructor() { super("home"); }
+
+  init(data: { intro?: boolean }) { this.intro = !!data?.intro; }
 
   create() {
     const { width } = SCREEN;
@@ -84,14 +96,19 @@ export class HomeScene extends Phaser.Scene {
     // 마을
     drawGround(this, MAP.x, MAP.y, MAP.w, MAP.h, ROADS);
     for (const kind of Object.keys(SPOTS) as TownBuilding[]) this.plots.set(kind, this.makePlot(kind));
-    this.arrow = this.add.text(0, 0, "▼ 무료", {
-      fontFamily: FONT_PLAIN, fontSize: "26px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 10, y: 4 }
-    }).setOrigin(0.5).setDepth(20);
-    this.tweens.add({ targets: this.arrow, y: "+=12", duration: 450, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.arrowText = this.add.text(0, 0, "▼", {
+      fontFamily: FONT_PLAIN, fontSize: "30px", color: "#1b1712", backgroundColor: "#f3d98f", padding: { x: 12, y: 4 }
+    }).setOrigin(0.5);
+    this.arrow = this.add.container(0, 0, [this.arrowText]).setDepth(22);
+    this.tweens.add({ targets: this.arrowText, y: 12, duration: 450, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.goal = this.add.text(MAP.x + MAP.w / 2, MAP.y + 26, "", {
+      fontFamily: FONT_PLAIN, fontSize: "22px", color: "#fff3c4", backgroundColor: "#1b1712", padding: { x: 14, y: 6 },
+      align: "center", wordWrap: { width: MAP.w - 40, useAdvancedWrap: true }
+    }).setOrigin(0.5, 0).setDepth(21);
 
     // 아래: 안내 + 버튼
     this.add.rectangle(width / 2, 1168, width, 224, 0x1b1712);
-    this.notice = this.add.text(width / 2, 1094, "", {
+    this.notice = this.add.text(width / 2, 1086, "", {
       fontFamily: FONT_PLAIN, fontSize: "22px", color: "#e0b84a", align: "center", lineSpacing: 4, wordWrap: { width: 680, useAdvancedWrap: true }
     }).setOrigin(0.5);
     const refresh = () => this.refresh();
@@ -100,6 +117,7 @@ export class HomeScene extends Phaser.Scene {
 
     this.events.once("shutdown", () => closePopup());
     this.refresh();
+    if (this.intro) { this.intro = false; showIntro(); }
   }
 
   /* ---------- 마을 건물 ---------- */
@@ -137,7 +155,6 @@ export class HomeScene extends Phaser.Scene {
 
   private drawPlots() {
     const home = this.base === "home";
-    let arrowAt: { x: number; y: number } | null = null;
     for (const [kind, p] of this.plots) {
       const visible = home || (kind !== "tavern" && kind !== "barracks");
       for (const o of [p.g, p.label, p.badge]) o.setVisible(visible);
@@ -148,15 +165,12 @@ export class HomeScene extends Phaser.Scene {
       const name = kind === "office" ? "관청" : kind === "tavern" ? "주점" : kind === "barracks" ? "병영 · 편성" : SITES[kind as SiteId].name;
       p.label.setText(lv === 0 ? `${name} (빈 땅)` : name);
       p.badge.setText(kind === "tavern" || kind === "barracks" || lv === 0 ? "" : `Lv${lv}`).setVisible(lv > 0 && kind !== "tavern" && kind !== "barracks");
-      if (lv === 0 && !arrowAt) arrowAt = SPOTS[kind];
       // 레벨이 올랐으면 먼지 + 통통
       const key = `${this.base}:${kind}`;
       const before = this.seen.get(key);
       if (before !== undefined && lv > before) this.buildEffect(kind);
       this.seen.set(key, lv);
     }
-    this.arrow.setVisible(!!arrowAt);
-    if (arrowAt) this.arrow.setPosition(arrowAt.x, arrowAt.y - 100);
   }
 
   private buildEffect(kind: TownBuilding) {
@@ -195,6 +209,7 @@ export class HomeScene extends Phaser.Scene {
   private drawTabs() {
     this.tabs.forEach(t => t.destroy());
     this.tabs = [];
+    this.tabSpots.clear();
     const list = bases(getState());
     const names = list.map(b => (b === "home" ? "본거지" : CASTLES[b].name));
     const gap = 8;
@@ -207,6 +222,7 @@ export class HomeScene extends Phaser.Scene {
         const box = this.add.rectangle(x + w / 2, 150, w, 44, on ? 0xf3d98f : 0x2a221a).setStrokeStyle(2, 0x6b5a40);
         const t = this.add.text(x + w / 2, 150, names[i], { fontFamily: FONT_PLAIN, fontSize: "22px", color: on ? "#1b1712" : "#c9b994" }).setOrigin(0.5);
         onTap(box, () => { this.base = b; this.refresh(); });
+        this.tabSpots.set(b, { x: x + w / 2, y: 150 });
         this.tabs.push(box, t);
         x += w + gap;
       });
@@ -233,6 +249,32 @@ export class HomeScene extends Phaser.Scene {
     if (this.seenTurn >= 0 && s.turn > this.seenTurn) this.turnEffect();
     this.seenTurn = s.turn;
     this.drawSortie();
+    this.drawGuide();
+  }
+
+  /** 지금 할 일: 위에 「목표」 띠, 가리킬 곳에 화살표 */
+  private drawGuide() {
+    const s = getState();
+    const g = nextGuide(s);
+    this.goal.setVisible(!!g).setText(g ? `목표 · ${g.text}` : "");
+    let at: { x: number; y: number; up?: boolean } | null = null;
+    const t = g?.target ?? null;
+    if (t === "endTurn") at = { x: 452, y: 1124 };
+    else if (t === "sortie") at = { x: 168, y: 1124 };
+    else if (t === "tabs") {
+      // 조건이 걸린 성의 탭 (없으면 첫 성 탭)
+      const want = [...this.tabSpots.keys()].find(b => b !== "home" && b !== this.base) ?? null;
+      const spot = want ? this.tabSpots.get(want) : null;
+      if (spot) at = { x: spot.x, y: spot.y + 46, up: true };
+    } else if (t) {
+      // 안내는 본거지 건물 이야기라, 본거지 화면에서만 가리킨다
+      if (this.base === "home") at = { x: SPOTS[t].x, y: SPOTS[t].y - 104 };
+    }
+    this.arrow.setVisible(!!at);
+    if (at) {
+      this.arrow.setPosition(at.x, at.y);
+      this.arrowText.setText(at.up ? "▲" : t && t !== "endTurn" && t !== "sortie" && t !== "tabs" && this.levelOf(t as TownBuilding) === 0 ? "▼ 무료" : "▼");
+    }
   }
 
   private drawSortie() {

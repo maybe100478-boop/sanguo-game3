@@ -164,3 +164,10 @@ button.row, .row-info { font: inherit; color: inherit; text-align: left; cursor:
 .base-tabs:empty { display: none; }
 .base-tab { font: inherit; flex: 1; min-height: 2.4em; color: #c9b994; background: #1b1712; border: 0.12em solid #4a3b28; border-radius: 0.4em; cursor: pointer; }
 .base-tab.active { color: #1b1712; background: #f3d98f; border-color: #f3d98f; font-weight: bold; }
+
+/* ---------- 첫 이야기 창 ---------- */
+.intro { gap: calc(var(--w) * 0.03); }
+.intro p { margin: 0; line-height: 1.7; }
+.intro .intro-year { color: #c9b994; letter-spacing: 0.3em; }
+.intro h2 { font-size: 2em; }
+.intro-tips { margin: 0; padding: 0.7em 0.7em 0.7em 2em; background: #1b1712; border-radius: 0.4em; display: flex; flex-direction: column; gap: 0.4em; font-size: 0.92em; }

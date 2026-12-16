@@ -21,7 +21,7 @@ export class TitleScene extends Phaser.Scene {
       makeButton(this, cx, height * 0.8, 480, 110, "시작", () => {
         unlockAudio();
         startNewGame();
-        this.scene.start("home");
+        this.scene.start("home", { intro: true });
       }, 52);
       return;
     }
@@ -35,7 +35,7 @@ export class TitleScene extends Phaser.Scene {
       if (!armed) { armed = true; fresh.label.setText("한 번 더 누르면 처음부터"); fresh.label.setFontSize(28); return; }
       unlockAudio();
       startNewGame();
-      this.scene.start("home");
+      this.scene.start("home", { intro: true });
     }, 34);
     this.add.text(cx, height * 0.93, "새로 시작하면 저장이 지워진다", { fontFamily: FONT_PLAIN, fontSize: "22px", color: "#6f6250" }).setOrigin(0.5);
   }
