@@ -48,6 +48,7 @@ p{line-height:1.6}
 
 <section id="me" class="on">
  <div class="box">
+  <div class="row" style="margin-bottom:10px"><select id="who"><option value="me">나의 수호신</option><option value="baby">우리 아기 수호신 👶</option><option value="love">우리 사랑의 수호신 💞</option></select></div>
   <label>생일을 골라 주세요</label>
   <div class="row"><select id="mm"></select><select id="dd"></select></div>
   <button class="big" id="go">나의 수호신 찾기</button>
@@ -110,21 +111,22 @@ function signOf(m,d){const v=md(m,d);return SIGNS.find(s=>{const a=md(...s.from)
 const mm=$("mm"),dd=$("dd");for(let i=1;i<=12;i++)mm.add(new Option(i+"월",i));
 function days(){const n=[31,29,31,30,31,30,31,31,30,31,30,31][mm.value-1],k=dd.value||1;dd.innerHTML="";for(let i=1;i<=n;i++)dd.add(new Option(i+"일",i));dd.value=Math.min(k,n)}
 mm.onchange=days;days();
-$("go").onclick=()=>{const s=signOf(+mm.value,+dd.value),g=GODS[s.god],r=$("meRes");
- r.innerHTML=`<img src="img/${g.img}.jpg" alt="${g.name}"><h2>${s.n} · 수호신 ${g.name} <small>${g.en}</small></h2><p style="margin:4px 0">${g.about}</p>
+const WHO={me:"",baby:"우리 아기의 ",love:"우리 사랑의 "};
+$("go").onclick=()=>{const s=signOf(+mm.value,+dd.value),g=GODS[s.god],r=$("meRes"),w=WHO[$("who").value];
+ r.innerHTML=`<img src="img/${g.img}.jpg" alt="${g.name}"><h2>${w?w+"수호신 ":""}${s.n} · ${g.name} <small>${g.en}</small></h2><p style="margin:4px 0">${g.about}</p>
  <div><span class="tag">수호성 <b>${s.planet}</b></span><span class="tag">탄생석 <b>${s.stone}</b></span><span class="tag">탄생화 <b>${s.flower}</b></span><span class="tag">행운의 색 <b>${s.color}</b></span><span class="tag">행운의 숫자 <b>${s.num}</b></span></div>
  <p><b>타입</b> ${s.type}<br><b>사랑</b> ${s.love}</p><button class="big" id="save">카드로 저장하기</button>`;
- r.hidden=false;r.scrollIntoView({behavior:"smooth"});$("save").onclick=()=>saveCard(s,g)};
+ r.hidden=false;r.scrollIntoView({behavior:"smooth"});$("save").onclick=()=>saveCard(s,g,w)};
 function wrap(c,t,x,y,w,lh){let line="";for(const ch of t){if(c.measureText(line+ch).width>w){c.fillText(line,x,y);line=ch;y+=lh}else line+=ch}c.fillText(line,x,y);return y+lh}
-function saveCard(s,g){const W=1080,H=1500,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),im=new Image();
+function saveCard(s,g,w=""){const W=1080,H=1500,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),im=new Image();
  im.onload=()=>{const gr=c.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#2a3772");gr.addColorStop(1,"#0f1530");c.fillStyle=gr;c.fillRect(0,0,W,H);
   const ih=760,iw=W-120,sc=Math.max(iw/im.width,ih/im.height),sw=iw/sc,sh=ih/sc;c.save();c.beginPath();c.roundRect(60,60,iw,ih,36);c.clip();c.drawImage(im,(im.width-sw)/2,0,sw,sh,60,60,iw,ih);c.restore();
-  c.fillStyle="#e9c46a";c.font="bold 44px sans-serif";c.fillText(s.n,70,900);c.fillStyle="#f3eedf";c.font="bold 76px sans-serif";c.fillText("수호신 "+g.name,70,990);
+  c.fillStyle="#e9c46a";c.font="bold 44px sans-serif";c.fillText(s.n,70,900);c.fillStyle="#f3eedf";c.font="bold 76px sans-serif";c.fillText((w||"")+"수호신 "+g.name,70,990);
   c.fillStyle="#aab0cf";c.font="34px sans-serif";let y=wrap(c,g.about,70,1050,W-140,46);
   c.fillStyle="#f3eedf";c.font="34px sans-serif";y=wrap(c,`${s.planet} · ${s.stone} · ${s.flower} · ${s.color} · 행운의 숫자 ${s.num}`,70,y+16,W-140,46);
   c.fillStyle="#aab0cf";c.font="30px sans-serif";wrap(c,s.type,70,y+14,W-140,42);
   c.fillStyle="#e9c46a";c.font="28px sans-serif";c.fillText("올림포스 — 나의 수호신",70,H-60);
-  const a=document.createElement("a");a.download=`나의수호신-${g.name}.png`;a.href=cv.toDataURL("image/png");a.click()};
+  const a=document.createElement("a");a.download=`${w?w.trim().replace(/ /g,""):"나의"}수호신-${g.name}.png`;a.href=cv.toDataURL("image/png");a.click()};
  im.src=`img/${g.img}.jpg`}
 
 // 신 맞히기 (조각상 사진 + 단서)
