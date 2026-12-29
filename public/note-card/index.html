@@ -9,14 +9,14 @@
 <style>
 :root{--ink:#3b2f2f;--soft:#8a7a6a;--bg:#fff7ea;--card:#fffaf0;--acc:#ffb86b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Gowun Dodum',sans-serif}
-main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:18px;grid-template-columns:1fr}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:18px;grid-template-columns:1fr}
 @media(min-width:900px){main{grid-template-columns:360px 1fr}}
 h1{font-family:Jua;font-weight:400;font-size:30px;margin:8px 0 2px}p.lead{margin:0 0 6px;color:var(--soft)}
 form{display:grid;gap:10px;align-content:start}label{font-family:Jua;font-size:16px;display:grid;gap:4px}
 input,textarea,select{font:inherit;padding:10px 12px;border:2px solid #e8d9c2;border-radius:12px;background:#fff;color:var(--ink);width:100%}
 textarea{min-height:90px;resize:vertical}small{color:var(--soft);font-family:'Gowun Dodum'}
 button{font-family:Jua;font-size:18px;padding:12px 16px;border:3px solid var(--ink);border-radius:14px;background:var(--acc);color:var(--ink);cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
-.wrap{overflow:auto}
+.wrap{overflow:auto;min-width:0}
 #card{width:760px;max-width:none;background:var(--card);border:3px solid var(--ink);border-radius:28px;padding:26px 28px 20px;box-shadow:8px 8px 0 var(--acc)}
 .top{display:flex;align-items:center;gap:14px}.top h2{font-family:Jua;font-weight:400;font-size:36px;margin:0;line-height:1}.top small{display:block;font-family:Jua;font-size:17px;margin-top:6px}
 .place{margin:16px 0 6px;font-family:Jua;font-size:28px}.place span{font-size:17px;color:var(--soft);margin-left:8px}
@@ -25,7 +25,7 @@ table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:18px}th
 h3{font-family:Jua;font-weight:400;font-size:22px;margin:18px 0 8px}.gb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gb ul{margin:0;padding:10px 14px 10px 30px;background:#fff;border-radius:16px;font-size:17px;line-height:1.6;min-height:40px}
 .tip{margin-top:12px;background:#e9f7ff;border-radius:16px;padding:11px 15px;font-size:17px}.tip b{font-family:Jua;font-weight:400}
 .foot{margin-top:12px;font-size:13px;color:var(--soft);text-align:right}
-footer{max-width:980px;margin:0 auto;padding:8px 16px 32px;color:var(--soft);font-size:13px}
+footer{max-width:1200px;margin:0 auto;padding:8px 16px 32px;color:var(--soft);font-size:13px}
 </style>
 </head>
 <body>
@@ -73,11 +73,15 @@ function draw() {
 ${d.tip ? `<div class="tip"><b>✔️ 팁</b> ${esc(d.tip)}</div>` : ""}<div class="foot">정보 확인 ${today} · ${d.kind === "지원금" ? "제도는 바뀔 수 있어요, 신청 전에 129·복지로에서 확인!" : "가격·시간은 바뀔 수 있어요"}</div>`;
 }
 f.addEventListener("input", draw); draw();
+// 화면이 좁으면 카드를 줄여서 끝까지 보이게 (저장할 때는 원래 크기로)
+const fitCard = () => { card.style.zoom = Math.min(1, (card.parentElement.clientWidth - 12) / 760); };
+addEventListener("resize", fitCard); fitCard();
 document.getElementById("save").addEventListener("click", async () => {
   try {
-    const cv = await html2canvas(card, { scale: 2, backgroundColor: "#ffffff" });
+    card.style.zoom = 1;
+    const cv = await html2canvas(card, { scale: 2, backgroundColor: "#ffffff" }); fitCard();
     const a = document.createElement("a"); a.download = "콕콕노트.png"; a.href = cv.toDataURL("image/png"); a.click();
-  } catch (e) { alert("저장이 안 됐어요. 화면을 길게 눌러 캡처해 주세요."); }
+  } catch (e) { fitCard(); alert("저장이 안 됐어요. 화면을 길게 눌러 캡처해 주세요."); }
 });
 </script>
 </body>
