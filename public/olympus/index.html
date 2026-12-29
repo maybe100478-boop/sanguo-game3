@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>올림포스 — 나의 수호신</title>
+<meta name="description" content="생일로 찾는 나의 별자리와 그리스 신화 수호신, 조각상 보고 신 맞히기, 히포크라테스 4가지 기질 테스트.">
+<style>
+:root{--bg:#0f1530;--card:#1a2247;--ink:#f3eedf;--soft:#aab0cf;--gold:#e9c46a;--line:#2c366a;--ok:#57cc99;--no:#ef6f6c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#0f1530}html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 50% -10%,#2a3772 0,var(--bg) 60%) fixed;color:var(--ink);font-family:-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:-.5px}h1 b{color:var(--gold)}
+.sub{color:var(--soft);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;margin:0 0 14px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 4px;font:inherit;font-size:14px}
+.tabs button.on{background:var(--gold);color:#1a1a1a;border-color:var(--gold);font-weight:700}
+section{display:none}section.on{display:block}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+.row{display:flex;gap:8px}
+select,button.big{font:inherit;font-size:17px;border-radius:12px;border:1px solid var(--line);padding:12px;background:#0f1530;color:var(--ink);flex:1}
+button.big{background:var(--gold);color:#1a1a1a;border:0;font-weight:700;width:100%;margin-top:12px}
+button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+.res img{width:100%;border-radius:14px;display:block;max-height:420px;object-fit:cover}
+.res h2{margin:12px 0 4px;font-size:22px}.res h2 small{color:var(--soft);font-size:14px;font-weight:400}
+.tag{display:inline-block;background:#0f1530;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin:4px 4px 0 0;font-size:13px}
+.tag b{color:var(--gold);font-weight:600}
+p{line-height:1.6}
+.q img{width:100%;border-radius:14px;display:block;max-height:440px;object-fit:cover;object-position:top}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.opts button{font:inherit;font-size:16px;padding:14px 6px;border-radius:12px;border:1px solid var(--line);background:#0f1530;color:var(--ink)}
+.opts button.ok{background:var(--ok);color:#102;border-color:var(--ok)}.opts button.no{background:var(--no);color:#fff;border-color:var(--no)}
+.prog{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-bottom:8px}
+.hint{color:var(--gold);font-size:14px;margin-top:10px;min-height:22px}
+.words{display:flex;flex-wrap:wrap;gap:8px}
+.words button{font:inherit;font-size:15px;padding:9px 12px;border-radius:999px;border:1px solid var(--line);background:#0f1530;color:var(--ink)}
+.words button.on{background:var(--gold);color:#1a1a1a;border-color:var(--gold)}
+.bar{height:10px;border-radius:6px;background:#0f1530;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--gold)}
+.fine{color:var(--soft);font-size:12px;text-align:center;margin-top:18px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+<h1>올림포스 <b>나의 수호신</b></h1>
+<p class="sub">그리스 신화 박물관에서 찍어 온 조각상·별자리로 만든 놀이</p>
+<nav class="tabs"><button data-t="me" class="on">⭐ 나의 수호신</button><button data-t="quiz">🏛 신 맞히기</button><button data-t="temper">🩺 기질 테스트</button></nav>
+
+<section id="me" class="on">
+ <div class="box">
+  <label>생일을 골라 주세요</label>
+  <div class="row"><select id="mm"></select><select id="dd"></select></div>
+  <button class="big" id="go">나의 수호신 찾기</button>
+ </div>
+ <div class="box res" id="meRes" hidden></div>
+</section>
+
+<section id="quiz">
+ <div class="box q" id="qBox"></div>
+</section>
+
+<section id="temper">
+ <div class="box" id="tBox">
+  <p style="margin-top:0">나와 비슷하다고 느끼는 낱말을 모두 눌러 보세요. 많이 고를수록 정확해요.</p>
+  <div class="words" id="words"></div>
+  <button class="big" id="tGo">결과 보기</button>
+ </div>
+ <div class="box" id="tRes" hidden></div>
+</section>
+
+<p class="fine">사진: 우리 가족이 제주 그리스 신화 박물관에서 직접 찍은 것<br>별자리·수호신·기질 테스트 내용은 박물관 안내판을 바탕으로 했어요 · 재미로 보는 놀이예요</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelector(".tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("on",s.id===t));if(t==="quiz"&&!quiz.started)quiz.start()};
+
+// 신들 (박물관 안내판)
+const GODS={
+ zeus:{name:"제우스",en:"Zeus",img:"zeushera",about:"올림포스 신들의 왕, 하늘과 번개의 신"},
+ hera:{name:"헤라",en:"Hera",img:"zeushera",about:"결혼과 가정의 여신, 신들의 여왕"},
+ poseidon:{name:"포세이돈",en:"Poseidon",img:"pisces",about:"바다의 신 — 쌍둥이 남매가 태어나도록 레토를 도와준 신"},
+ athena:{name:"아테나",en:"Athena",img:"athena",about:"지혜와 전쟁의 여신, 언제나 정의를 지키려 싸운다"},
+ aphrodite:{name:"아프로디테",en:"Aphrodite",img:"aphrodite",about:"사랑과 미의 여신, 바다 거품에서 태어났다"},
+ apollon:{name:"아폴론",en:"Apollon",img:"apollon",about:"태양, 음악, 예언, 궁술, 의술의 신 — 많은 재능을 타고났다"},
+ hermes:{name:"헤르메스",en:"Hermes",img:"hermes",about:"전령·상업·여행·도둑의 신, 날개 달린 모자와 신발"},
+ demeter:{name:"데메테르",en:"Demeter",img:"demeter",about:"대지와 곡식 그리고 수확의 여신"},
+ hephaistos:{name:"헤파이스토스",en:"Hephaistos",img:"hephaistos",about:"불과 대장간의 신, 가장 뛰어난 손재주"},
+ ares:{name:"아레스",en:"Ares",img:"ares",about:"전쟁의 신, 용맹하고 거침없다"},
+ artemis:{name:"아르테미스",en:"Artemis",img:"artemis",about:"달과 사냥의 여신, 아폴론의 쌍둥이 누이"},
+ dionysos:{name:"디오니소스",en:"Dionysos",img:"dionysos",about:"포도주와 축제의 신"},
+ hades:{name:"하데스",en:"Hades",img:"hades",about:"지하 세계의 신, 머리 셋 달린 개 케르베로스"}
+};
+// 별자리 (박물관 안내판: 기간·수호신·수호성·탄생석·탄생화·행운의 색·숫자)
+const SIGNS=[
+ {n:"염소자리",img:"capricorn",from:[12,25],to:[1,19],god:"dionysos",planet:"토성",stone:"터키석",flower:"초롱꽃",color:"초록색",num:4,type:"끈질긴 인내심의 노력파, 강한 추진력과 책임감을 가진 지도자 타입",love:"쉽게 빠지지 않지만 한번 빠지면 헌신적"},
+ {n:"물병자리",img:"aquarius",from:[1,20],to:[2,18],god:"hera",planet:"천왕성",stone:"가넷",flower:"수선화",color:"연두색",num:7,type:"풍부한 지성의 이상주의자, 통찰력과 창조력이 뛰어나다",love:"상대를 배려하고 자신을 희생할 줄 아는 사랑"},
+ {n:"물고기자리",img:"pisces",from:[2,19],to:[3,20],god:"poseidon",planet:"해왕성",stone:"자수정",flower:"벚꽃",color:"청록색",num:8,type:"넓은 포용력, 남의 부탁을 거절하지 못한다. 감수성과 상상력이 풍부한 예술가형",love:"언제나 사랑으로 충만한 마음"},
+ {n:"양자리",img:"aries",from:[3,21],to:[4,19],god:"athena",planet:"화성",stone:"아쿠아마린",flower:"제비꽃",color:"빨강색",num:9,type:"주장이 분명한 노력파, 승부욕이 강하고 적극적이다. 용기와 모험심으로 시대를 앞서간다",love:"사랑에 빠지면 포기하지 않는 열정적인 사랑"},
+ {n:"황소자리",img:"taurus",from:[4,20],to:[5,20],god:"aphrodite",planet:"금성",stone:"다이아몬드",flower:"데이지",color:"남색",num:6,type:"신의가 두텁고 책임감 강한 의리파, 모험보다 안전한 길을 택한다",love:"현실주의자지만 인연을 맺으면 규칙을 세워 행동한다"},
+ {n:"쌍둥이자리",img:"gemini",from:[5,21],to:[6,21],god:"apollon",planet:"수성",stone:"에메랄드",flower:"아네모네",color:"노란색",num:5,type:"호기심 강한 팔방미인, 임기응변에 강하고 말솜씨와 사교성이 좋다",love:"쉽게 빠지지 않는 합리적인 사랑"},
+ {n:"게자리",img:"cancer",from:[6,22],to:[7,22],god:"hermes",planet:"달",stone:"진주",flower:"나리꽃",color:"은색",num:2,type:"이해심 많고 무리를 보호하는 가정적인 수호자, 상상력이 뛰어나다",love:"상대에게 최선을 다하는 세심한 사랑"},
+ {n:"사자자리",img:"leo",from:[7,23],to:[8,22],god:"zeus",planet:"태양",stone:"루비",flower:"수련",color:"흰색",num:1,type:"리더십 있는 호쾌한 성격, 개성이 강하고 자긍심이 크다. 매력이 많아 인기가 많다",love:"좋아하는 사람에게 적극적, 사랑에 빠지면 올인"},
+ {n:"처녀자리",img:"virgo",from:[8,23],to:[9,23],god:"demeter",planet:"수성",stone:"페리도트",flower:"양귀비",color:"연노랑색",num:5,type:"섬세하고 꼼꼼한 완벽 추구자, 맡은 일에 최선을 다한다",love:"겉모습이 아닌 실속 있는 순수한 사랑"},
+ {n:"천칭자리",img:"libra",from:[9,24],to:[10,22],god:"hephaistos",planet:"금성",stone:"사파이어",flower:"수레국화",color:"짙은 파란색",num:6,type:"균형을 중요하게 여기는 정의감, 예의와 품위를 지키며 냉정하고 침착하다",love:"소극적이지만 한번 빠지면 푹 빠진다"},
+ {n:"전갈자리",img:"scorpio",from:[10,23],to:[11,22],god:"ares",planet:"명왕성",stone:"오팔",flower:"다알리아",color:"짙은 빨강색",num:0,type:"차분하고 인내심 강한, 통찰력과 창의성으로 사람들의 신뢰를 얻는다",love:"차분한 성격으로 변함없는 사랑"},
+ {n:"사수자리",img:"sagittarius",from:[11,23],to:[12,24],god:"artemis",planet:"목성",stone:"토파즈",flower:"장미",color:"하늘색",num:3,type:"속박을 싫어하는 낙천주의자, 늘 새로운 지식과 경험을 찾는다",love:"사랑에 대한 동경이 강하고 속박하면 떠나기 쉽다"}
+];
+const md=(m,d)=>m*100+d;
+function signOf(m,d){const v=md(m,d);return SIGNS.find(s=>{const a=md(...s.from),b=md(...s.to);return a<=b?v>=a&&v<=b:(v>=a||v<=b)})}
+const mm=$("mm"),dd=$("dd");for(let i=1;i<=12;i++)mm.add(new Option(i+"월",i));
+function days(){const n=[31,29,31,30,31,30,31,31,30,31,30,31][mm.value-1],k=dd.value||1;dd.innerHTML="";for(let i=1;i<=n;i++)dd.add(new Option(i+"일",i));dd.value=Math.min(k,n)}
+mm.onchange=days;days();
+$("go").onclick=()=>{const s=signOf(+mm.value,+dd.value),g=GODS[s.god],r=$("meRes");
+ r.innerHTML=`<img src="img/${g.img}.jpg" alt="${g.name}"><h2>${s.n} · 수호신 ${g.name} <small>${g.en}</small></h2><p style="margin:4px 0">${g.about}</p>
+ <div><span class="tag">수호성 <b>${s.planet}</b></span><span class="tag">탄생석 <b>${s.stone}</b></span><span class="tag">탄생화 <b>${s.flower}</b></span><span class="tag">행운의 색 <b>${s.color}</b></span><span class="tag">행운의 숫자 <b>${s.num}</b></span></div>
+ <p><b>타입</b> ${s.type}<br><b>사랑</b> ${s.love}</p><button class="big" id="save">카드로 저장하기</button>`;
+ r.hidden=false;r.scrollIntoView({behavior:"smooth"});$("save").onclick=()=>saveCard(s,g)};
+function wrap(c,t,x,y,w,lh){let line="";for(const ch of t){if(c.measureText(line+ch).width>w){c.fillText(line,x,y);line=ch;y+=lh}else line+=ch}c.fillText(line,x,y);return y+lh}
+function saveCard(s,g){const W=1080,H=1500,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),im=new Image();
+ im.onload=()=>{const gr=c.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#2a3772");gr.addColorStop(1,"#0f1530");c.fillStyle=gr;c.fillRect(0,0,W,H);
+  const ih=760,iw=W-120,sc=Math.max(iw/im.width,ih/im.height),sw=iw/sc,sh=ih/sc;c.save();c.beginPath();c.roundRect(60,60,iw,ih,36);c.clip();c.drawImage(im,(im.width-sw)/2,0,sw,sh,60,60,iw,ih);c.restore();
+  c.fillStyle="#e9c46a";c.font="bold 44px sans-serif";c.fillText(s.n,70,900);c.fillStyle="#f3eedf";c.font="bold 76px sans-serif";c.fillText("수호신 "+g.name,70,990);
+  c.fillStyle="#aab0cf";c.font="34px sans-serif";let y=wrap(c,g.about,70,1050,W-140,46);
+  c.fillStyle="#f3eedf";c.font="34px sans-serif";y=wrap(c,`${s.planet} · ${s.stone} · ${s.flower} · ${s.color} · 행운의 숫자 ${s.num}`,70,y+16,W-140,46);
+  c.fillStyle="#aab0cf";c.font="30px sans-serif";wrap(c,s.type,70,y+14,W-140,42);
+  c.fillStyle="#e9c46a";c.font="28px sans-serif";c.fillText("올림포스 — 나의 수호신",70,H-60);
+  const a=document.createElement("a");a.download=`나의수호신-${g.name}.png`;a.href=cv.toDataURL("image/png");a.click()};
+ im.src=`img/${g.img}.jpg`}
+
+// 신 맞히기 (조각상 사진 + 단서)
+const QS=[
+ {img:"hades",a:"hades",clue:"머리가 둘(원래 셋) 달린 개 케르베로스를 데리고 있어요"},
+ {img:"demeter",a:"demeter",clue:"손에 든 곡식 다발과 과일 바구니 — 수확의 여신"},
+ {img:"hermes",a:"hermes",clue:"날개 달린 모자와 뱀 두 마리가 감긴 지팡이"},
+ {img:"athena",a:"athena",clue:"투구와 창, 둥근 방패 — 지혜와 전쟁의 여신"},
+ {img:"dionysos",a:"dionysos",clue:"머리의 포도 넝쿨 관과 손의 포도송이"},
+ {img:"hephaistos",a:"hephaistos",clue:"모루와 집게 — 대장간의 신"},
+ {img:"aphrodite",a:"aphrodite",clue:"곁에 선 꼬마 날개 신 에로스"},
+ {img:"apollon",a:"apollon",clue:"곱슬머리 젊은 신, 망토를 두르고 팔을 뻗은 자세 — 태양과 음악의 신"},
+ {img:"artemis",a:"artemis",clue:"등에 멘 화살통과 곁에서 뛰어오르는 사슴"},
+ {img:"ares",a:"ares",clue:"깃털 달린 투구와 방패 — 전쟁의 신"},
+ {img:"zeushera",a:"zeus",ask:"왼쪽, 번쩍 든 손에 무언가를 쥔 신은?",clue:"손에 쥔 번개 — 신들의 왕"}
+];
+const quiz={i:0,score:0,started:false,order:[],
+ start(){this.started=true;this.i=0;this.score=0;this.order=QS.map(q=>q).sort(()=>Math.random()-.5);this.show()},
+ show(){const b=$("qBox");if(this.i>=this.order.length){const s=this.score,n=this.order.length;b.innerHTML=`<h2 style="margin-top:0">${n}문제 중 ${s}개 정답!</h2><p>${s===n?"완벽해요, 올림포스의 주인이에요 ⚡":s>=n*.7?"신화 박사예요 🏛":s>=n*.4?"조금만 더 하면 신들과 친구 🙂":"박물관 한 번 더 가 볼까요? 😄"}</p><button class="big" id="again">다시 하기</button>`;$("again").onclick=()=>this.start();return}
+  const q=this.order[this.i],wrong=Object.keys(GODS).filter(k=>k!==q.a&&k!=="poseidon"&&!(q.a==="zeus"&&k==="hera")).sort(()=>Math.random()-.5).slice(0,3),opts=[q.a,...wrong].sort(()=>Math.random()-.5);
+  b.innerHTML=`<div class="prog"><span>${this.i+1} / ${this.order.length}</span><span>맞힌 수 ${this.score}</span></div><img src="img/${q.img}-q.jpg" alt=""><p style="margin:10px 0 0;font-weight:700">${q.ask||"이 조각상은 어느 신일까요?"}</p><div class="opts">${opts.map(k=>`<button data-k="${k}">${GODS[k].name}</button>`).join("")}</div><div class="hint" id="hint"></div>`;
+  b.querySelector(".opts").onclick=e=>{const k=e.target.dataset.k;if(!k||b.dataset.done==="1")return;b.dataset.done="1";const ok=k===q.a;if(ok)this.score++;
+   b.querySelectorAll(".opts button").forEach(x=>{if(x.dataset.k===q.a)x.classList.add("ok");else if(x.dataset.k===k)x.classList.add("no")});
+   $("hint").textContent=(ok?"정답! ":"정답은 "+GODS[q.a].name+" · ")+"단서: "+q.clue;
+   setTimeout(()=>{b.dataset.done="";this.i++;this.show()},1900)};b.dataset.done=""}};
+
+// 히포크라테스 4가지 기질 (박물관 안내판: 낱말 번호 1 다혈질 2 담즙질 3 우울질 4 점액질)
+const BOXES=[["말 많은","재빠른","분석적인","차분한"],["따뜻한","활동적인","자기 희생적인","침착한"],["쾌활한","실제적인","완전주의자","느리고 원만한"],["사교적인","의지가 강한","신실한 친구","신뢰할 수 있는"],["친절한","단호한","재능 있는","익살맞은"],["열정적인","독립적인","민감한","잘 견디는"],["외향적인","지도자다운","이상주의자","유능한"],["자제력이 없는","자족하는","우울해 하는","고집스러운"],["이기적인","뻐기는","비판적인","두려워하는"]];
+const TYPES=[{n:"다혈질",d:"사교적이고 따뜻하며 친절하고 활발해요. 다만 의지가 약하고 분위기에 따라 기분이 바뀌기 쉬워요."},{n:"담즙질",d:"단호하고 활동적인 지도자형이에요. 목표가 뚜렷하고 일을 밀고 나가지만, 화를 쉽게 낼 수 있어요."},{n:"우울질",d:"분석적이고 창의적이며 완전함을 추구해요. 섬세하고 재능이 많지만 예민하고 자기 비판적일 수 있어요."},{n:"점액질",d:"차분하고 믿음직하며 유머가 있어요. 갈등을 피하고 잘 견디지만, 느리고 결정을 미루기 쉬워요."}];
+const words=$("words"),picked=new Set();
+BOXES.flatMap((b,i)=>b.map((w,j)=>({w,t:j,id:i+"-"+j}))).sort(()=>Math.random()-.5).forEach(x=>{const btn=document.createElement("button");btn.textContent=x.w;btn.onclick=()=>{btn.classList.toggle("on");picked.has(x.id)?picked.delete(x.id):picked.add(x.id)};btn.dataset.t=x.t;words.append(btn);x.btn=btn});
+$("tGo").onclick=()=>{const cnt=[0,0,0,0];picked.forEach(id=>cnt[+id.split("-")[1]]++);const tot=cnt.reduce((a,b)=>a+b,0),r=$("tRes");
+ if(!tot){r.hidden=false;r.innerHTML="<p style='margin:0'>낱말을 하나 이상 골라 주세요 🙂</p>";return}
+ const best=cnt.indexOf(Math.max(...cnt));
+ r.innerHTML=`<h2 style="margin-top:0">나는 <span style="color:var(--gold)">${TYPES[best].n}</span></h2><p>${TYPES[best].d}</p>`+TYPES.map((t,i)=>`<div style="font-size:14px">${t.n} ${Math.round(cnt[i]/tot*100)}%</div><div class="bar"><i style="width:${cnt[i]/tot*100}%"></i></div>`).join("")+`<p class="fine" style="text-align:left;margin:6px 0 0">고대 그리스 의사 히포크라테스는 몸속 네 가지 체액(혈액·황담즙·흑담즙·점액)의 균형으로 성격을 나눴다고 해요. 재미로만 봐 주세요.</p>`;
+ r.hidden=false;r.scrollIntoView({behavior:"smooth"})};
+</script>
+</body>
+</html>
