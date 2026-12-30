@@ -78,7 +78,7 @@ canvas{ display:block; }
   // 세로(유진님 12-24: 방치형이라 한 손 세로)면 넓게 보고 오토바이를 조금 멀리·아래로
   // 12-29 카메라 느낌(FEEL): 빨라지면 넓어지는 화면(dynamic FOV) · 가는 쪽을 먼저 보기(look-ahead) · 반 박자 늦게 따라오기(smooth follow) — 멀미 나지 않게 작게
   var FEEL = { base: 68, add: 14, k: 0, yaw: 0, nod: 0, v: 0 };
-  function fit(){ var por = W < H; FEEL.base = por ? 95 : 68; FEEL.add = por ? 9 : 14; cam.fov = FEEL.base + FEEL.k * FEEL.add; cam.aspect = W / H; cam.updateProjectionMatrix(); if (typeof bike !== 'undefined') { if (por) { bike.position.set(0, -.8, -1.32); bike.scale.setScalar(.86); } else { bike.position.set(0, -.44, -.8); bike.scale.setScalar(1); } } }
+  function fit(){ var por = W < H; FEEL.base = por ? 95 : 68; FEEL.add = por ? 9 : 14; cam.fov = FEEL.base + FEEL.k * FEEL.add; cam.aspect = W / H; cam.updateProjectionMatrix(); if (typeof bike !== 'undefined') { if (por) { bike.position.set(0, -.44, -.726); bike.scale.setScalar(.473); } else { bike.position.set(0, -.242, -.44); bike.scale.setScalar(.55); } } }
   addEventListener('resize', function(){ W = innerWidth; H = innerHeight; renderer.setSize(W, H); fit(); if (typeof MB !== 'undefined') MB.resize(); });
   // 12-29 그래픽 품질: 모션 블러(motion blur) — 빨리 달릴수록 지난 화면을 조금 남겨 겹침(누적 방식). 오토바이·손은 카메라와 같이 움직여 또렷, 길·건물만 흐려짐
   var MB = (function(){
@@ -305,47 +305,95 @@ canvas{ display:block; }
   function resetSig(z){ sig.position.z = z; light.at = rnd(22, 62); setLight('g'); light.t = 0; light.done = false; }
   resetSig(-170);
 
-  // ---------- 내 오토바이 (CT100 느낌, 저폴리곤) + 장갑 낀 두 손 — 카메라에 붙임 ----------
+  // ---------- 내 오토바이 (12-30 유진님 사진 참고: 90년대 100cc 배달 오토바이 운전석. 상표는 넣지 않음) — 카메라에 붙임 ----------
+  // 진빨강 머리 커버 · 가로로 긴 계기판 · 네모 거울 · 투명 바람막이 · 앞바구니 · 방한 토시 · 아이보리 무릎 가리개 · 가운데 가방
   var bike = new THREE.Group(); cam.add(bike); scene.add(cam);
-  var chrome = new THREE.MeshLambertMaterial({ color: 0xb9bfc6, emissive: 0x3a3e44, flatShading: true });
-  var red = flat(0xb0261b), white = flat(0xd9d3c6), black = flat(0x141516), glove = flat(0x1c1d20), glove2 = flat(0x2c2e32);
   bike.position.set(0, -.44, -.8); fit();
-  // 핸들바
-  var bar = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.25, 10), chrome); bar.rotation.z = Math.PI / 2; bar.position.set(0, .05, 0); bike.add(bar);
-  [-1, 1].forEach(function(s){ var bend = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .22, 10), chrome); bend.rotation.z = Math.PI / 2 + s * .35; bend.position.set(s * .7, .09, .02); bike.add(bend);
-    var grip = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .2, 10), black); grip.rotation.z = Math.PI / 2 - s * .2; grip.position.set(s * .86, .13, .04); bike.add(grip);
-    var lever = new THREE.Mesh(new THREE.BoxGeometry(.24, .015, .03), chrome); lever.position.set(s * .8, .14, -.06); lever.rotation.y = s * .25; bike.add(lever);
-    var sw = new THREE.Mesh(new THREE.BoxGeometry(.08, .07, .08), black); sw.position.set(s * .62, .08, 0); bike.add(sw);
-    // 거울: 크롬 대 + 둥근 거울
-    var stem = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .5, 6), chrome); stem.position.set(s * .5, .32, .02); stem.rotation.z = -s * .5; bike.add(stem);
-    var rim = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .02, 14), chrome); rim.rotation.x = Math.PI / 2 - .15; rim.position.set(s * .63, .55, .03); bike.add(rim);
-    var glass = new THREE.Mesh(new THREE.CircleGeometry(.095, 14), new THREE.MeshBasicMaterial({ color: 0x8aa0b8 })); glass.position.set(s * .63, .55, .052); glass.rotation.x = -.15; bike.add(glass);
-    bike.userData['mir' + s] = glass;
-    // 장갑 낀 손: 손등 덩어리 + 손가락 네 마디 + 엄지 + 손목·소매
-    var hand = new THREE.Group(); hand.position.set(s * .86, .13, .04);
-    var back = new THREE.Mesh(new THREE.BoxGeometry(.13, .07, .1), glove); back.position.set(0, .05, .03); back.rotation.x = -.35; hand.add(back);
-    for (var f = 0; f < 4; f++) { var fg = new THREE.Mesh(new THREE.BoxGeometry(.03, .045, .07), glove2); fg.position.set(-.045 + f * .03, -.005, -.035); fg.rotation.x = .6; hand.add(fg);
-      var tip = new THREE.Mesh(new THREE.BoxGeometry(.028, .05, .035), glove); tip.position.set(-.045 + f * .03, -.045, -.04); hand.add(tip); }
-    var thumb = new THREE.Mesh(new THREE.BoxGeometry(.035, .03, .08), glove2); thumb.position.set(-s * .07, .02, -.05); thumb.rotation.y = s * .4; hand.add(thumb);
-    var cuff = new THREE.Mesh(new THREE.CylinderGeometry(.055, .065, .14, 8), flat(0x3a3f48)); cuff.rotation.x = Math.PI / 2 - .5; cuff.position.set(s * .02, .11, .14); hand.add(cuff);
-    var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.075, .09, .5, 8), flat(0x2a3550)); sleeve.rotation.x = Math.PI / 2 - .55; sleeve.position.set(s * .05, .24, .36); hand.add(sleeve);
-    hand.rotation.z = -s * .15; bike.add(hand); bike.userData['hand' + s] = hand; });
-  // 빨간 핸들 커버 + 흰 아래, 둥근 계기판
-  var cowl = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .2, 8), red); cowl.rotation.x = -.45; cowl.position.set(0, -.04, -.02); cowl.scale.set(1.25, 1, .7); bike.add(cowl);
-  var under = new THREE.Mesh(new THREE.BoxGeometry(.48, .1, .2), white); under.position.set(0, -.16, .02); bike.add(under);
-  var gCan = document.createElement('canvas'); gCan.width = gCan.height = 256; var gCtx = gCan.getContext('2d'), gTex = new THREE.CanvasTexture(gCan);
-  var gauge = new THREE.Mesh(new THREE.CircleGeometry(.1, 20), new THREE.MeshBasicMaterial({ map: gTex })); gauge.position.set(0, .03, -.075); gauge.rotation.x = -.5; bike.add(gauge);
-  var gRim = new THREE.Mesh(new THREE.TorusGeometry(.104, .012, 6, 20), chrome); gRim.position.copy(gauge.position); gRim.rotation.x = -.5; bike.add(gRim);
-  // 바람막이 (노란 테두리)
-  var shield = new THREE.Mesh(new THREE.PlaneGeometry(.62, .42), new THREE.MeshBasicMaterial({ color: 0x8fa6c0, transparent: true, opacity: .12, depthWrite: false })); shield.position.set(0, .3, -.12); shield.rotation.x = -.25; bike.add(shield);
-  var trim = new THREE.Mesh(new THREE.BoxGeometry(.64, .02, .02), flat(0xb08a3a)); trim.position.set(0, .51, -.17); trim.rotation.x = -.25; bike.add(trim);
+  // 비치는 풍경(environment map): 도장·크롬에 하늘과 불빛이 비침. 낮/밤 두 장
+  var ENV = (function(){ var pm = new THREE.PMREMGenerator(renderer);
+    function mk(night){ var t = canvasTex(512, 256, function(g, w, h){ var gr = g.createLinearGradient(0, 0, 0, h);
+        (night ? [[0, '#05070e'], [.42, '#141a2c'], [.5, '#4a3038'], [.52, '#0b0b10'], [1, '#050507']] : [[0, '#6f9fd8'], [.36, '#dfe9f2'], [.49, '#fff3dc'], [.52, '#6a625a'], [1, '#2b2825']]).forEach(function(s){ gr.addColorStop(s[0], s[1]); });
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        var i, C = ['#ff3d9a', '#2ee6ff', '#ffd23a', '#ffcf8a']; for (i = 0; i < 26; i++) { var x = i * 20, bh = 14 + (i * 37 % 34); g.fillStyle = night ? '#0a0c14' : (i % 2 ? '#8d8a88' : '#a79c90'); g.fillRect(x, 130 - bh, 15, bh); if (night) { g.fillStyle = C[i % 4]; g.fillRect(x + 2, 118, 11, 5); } }
+        for (i = 0; i < 6; i++) { g.fillStyle = night ? '#ffe0ae' : '#ffffff'; g.fillRect(20 + i * 85, night ? 58 : 40, night ? 26 : 46, night ? 9 : 12); } });
+      t.mapping = THREE.EquirectangularReflectionMapping; var e = pm.fromEquirectangular(t).texture; t.dispose(); return e; }
+    return { day: mk(false), night: mk(true) }; })();
+  var shiny = [], gloss = function(c, metal, rough, k){ var m = new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, envMap: ENV.day, envMapIntensity: k || 1 }); m.userData.k = k || 1; shiny.push(m); return m; };
+  var chrome = gloss(0xd4d8dc, 1, .16, 1.15), red = gloss(0x5c0a12, .35, .17, .95), ivory = gloss(0xd8d3bd, 0, .42, .6), black = gloss(0x141516, 0, .62, .5), gray = gloss(0x7d8084, .5, .4, .8), nylon = gloss(0x17181b, 0, .85, .45), lid = gloss(0x1b1c1f, 0, .5, .55);
+  var add = function(p, geo, mat, x, y, z){ var m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); p.add(m); return m; };
+  // 모서리가 둥근 판(점을 부드럽게 이음) → 두께 주기
+  var plate = function(pts, r, depth, bev){ var s = new THREE.Shape(), n = pts.length; pts.forEach(function(p, i){ var a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ra = Math.min(r, la / 2), rb = Math.min(r, lb / 2);
+      var x1 = p[0] + (a[0] - p[0]) / la * ra, y1 = p[1] + (a[1] - p[1]) / la * ra; if (i) s.lineTo(x1, y1); else s.moveTo(x1, y1); s.quadraticCurveTo(p[0], p[1], p[0] + (b[0] - p[0]) / lb * rb, p[1] + (b[1] - p[1]) / lb * rb); }); s.closePath();
+    return depth ? new THREE.ExtrudeGeometry(s, { depth: depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 8 }) : new THREE.ShapeGeometry(s, 8); };
+  var tube = function(pts, r, mat, p){ return add(p || bike, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(function(v){ return new THREE.Vector3(v[0], v[1], v[2]); })), 20, r, 8), mat); };
+  var noShadow = function(m){ m.userData.sh = 1; m.castShadow = false; m.receiveShadow = false; return m; };
+  // 머리 커버 + 계기판
+  var head = new THREE.Group(); head.position.set(0, .05, -.02); head.rotation.x = -.62; bike.add(head);
+  add(head, plate([[-.2, -.2], [.2, -.2], [.235, .06], [.17, .185], [-.17, .185], [-.235, .06]], .05, .17, .025), red, 0, 0, -.17);
+  add(head, plate([[-.185, -.135], [.185, -.135], [.205, .05], [.155, .155], [-.155, .155], [-.205, .05]], .035, .012, .008), black, 0, 0, .022);
+  var gCan = document.createElement('canvas'); gCan.width = 768; gCan.height = 560; var gCtx = gCan.getContext('2d'), gTex = new THREE.CanvasTexture(gCan); gTex.anisotropy = 4;
+  var gauge = noShadow(add(head, new THREE.PlaneGeometry(.35, .255), new THREE.MeshBasicMaterial({ map: gTex, transparent: true }), 0, .005, .0445));
+  // 양 날개 + 스위치 + 손잡이 + 방한 토시 + 소매
+  [-1, 1].forEach(function(s){
+    var wing = add(bike, plate([[s * .16, -.09], [s * .5, .035], [s * .5, .115], [s * .16, .1]].slice()[s > 0 ? 'slice' : 'reverse'](), .02, .09, .018), red, 0, .0, -.1); wing.rotation.x = -.2;
+    add(bike, new THREE.CylinderGeometry(.043, .043, .1, 16), gray, s * .555, .085, -.03).rotation.z = Math.PI / 2;
+    add(bike, new THREE.BoxGeometry(.05, .03, .02), black, s * .555, .1, .013);
+    if (s > 0) add(bike, new THREE.BoxGeometry(.024, .022, .02), gloss(0xe07a18, 0, .4), .575, .075, .016);
+    var hand = new THREE.Group(); hand.position.set(s * .69, .085, -.03);
+    add(hand, new THREE.CylinderGeometry(.03, .03, .22, 14), black).rotation.z = Math.PI / 2;
+    var prof = [[.001, -.16], [.075, -.155], [.115, -.11], [.13, -.02], [.125, .08], [.112, .17], [.12, .185], [.118, .2], [.1, .2]].map(function(p){ return new THREE.Vector2(p[0], p[1]); });
+    var mitt = add(hand, new THREE.LatheGeometry(prof, 22), nylon, 0, .01, .03); mitt.rotation.set(Math.PI / 2 - .32, 0, -s * .12); mitt.scale.set(1.12, 1, .82);
+    var band = add(hand, new THREE.TorusGeometry(.115, .006, 6, 24), gloss(0xc9ced4, 0, .3, 1.2), 0, .035, .1); band.rotation.set(-.32, 0, 0); band.scale.set(1.13, .84, 1);
+    var sleeve = add(hand, new THREE.CylinderGeometry(.075, .105, .62, 16), gloss(0x23262d, 0, .9, .4), s * .03, .19, .46); sleeve.rotation.set(Math.PI / 2 - .5, 0, -s * .1);
+    bike.add(hand); bike.userData['hand' + s] = hand;
+    // 네모 거울
+    tube([[s * .43, .1, -.06], [s * .44, .22, -.07], [s * .49, .33, -.05], [s * .55, .4, -.02]], .0085, chrome);
+    var mir = new THREE.Group(); mir.position.set(s * .56, .47, 0); mir.rotation.set(-.12, -s * .16, -s * .05); bike.add(mir);
+    add(mir, plate([[-.125, -.085], [.125, -.085], [.135, .085], [-.135, .085]], .04, .018, .008), chrome, 0, 0, -.026);
+    var glass = noShadow(add(mir, plate([[-.115, -.074], [.115, -.074], [.123, .074], [-.123, .074]], .034), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, .002));
+    var pa = glass.geometry.attributes.position, uv = glass.geometry.attributes.uv; for (var i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / .25 + .5, pa.getY(i) / .15 + .5);
+    bike.userData['mir' + s] = glass; });
+  // 앞 브레이크 레버(오른쪽에만), 열쇠
+  tube([[.56, .09, -.09], [.68, .1, -.15], [.83, .1, -.16], [.86, .1, -.14]], .009, chrome);
+  add(bike, new THREE.CylinderGeometry(.022, .022, .03, 14), chrome, .15, -.17, .16).rotation.x = Math.PI / 2 - .5;
+  var ring = add(bike, new THREE.TorusGeometry(.024, .0035, 6, 18), chrome, .155, -.21, .185); ring.rotation.y = .5; add(bike, new THREE.BoxGeometry(.022, .05, .006), gray, .16, -.255, .19);
+  // 투명 바람막이 + 집게
+  var shG = new THREE.Group(); shG.position.set(0, .06, -.2); shG.rotation.x = -.16; bike.add(shG);
+  var shP = [[-.3, 0], [.3, 0], [.4, .2], [.36, .62], [-.36, .62], [-.4, .2]];
+  noShadow(add(shG, plate(shP, .12), new THREE.MeshBasicMaterial({ color: 0xcfe0ee, transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide })));
+  var glare = noShadow(add(shG, plate(shP, .12), new THREE.MeshBasicMaterial({ transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTex(128, 128, function(g){ var gr = g.createLinearGradient(20, 0, 108, 60); [[0, 0], [.3, 0], [.36, .75], [.46, .35], [.5, 0], [.62, 0], [.65, .45], [.69, 0], [1, 0]].forEach(function(s){ gr.addColorStop(s[0], 'rgba(255,255,255,' + s[1] + ')'); }); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }) }), 0, 0, .002));
+  (function(){ var pa = glare.geometry.attributes.position, uv = glare.geometry.attributes.uv; for (var i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / .8 + .5, pa.getY(i) / .62);
+    var ps = plate(shP, .12).attributes.position, loop = []; for (var j = 0; j < ps.count; j++) loop.push(new THREE.Vector3(ps.getX(j), ps.getY(j), 0));
+    noShadow(add(shG, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, 'centripetal'), 90, .0035, 5, true), new THREE.MeshBasicMaterial({ color: 0xe6eef5, transparent: true, opacity: .38, depthWrite: false }))); })();
+  [-1, 1].forEach(function(s){ tube([[s * .4, .1, -.08], [s * .36, .2, -.17], [s * .33, .3, -.225]], .007, chrome); [.12, .25].forEach(function(y){ var c = add(shG, new THREE.CylinderGeometry(.017, .017, .024, 12), black, s * .325, y, .01); c.rotation.x = Math.PI / 2; }); });
+  // 앞바구니: 철사를 한 번에 그림(InstancedMesh)
+  (function(){ var L = [], a, i, T = function(u, v, y){ var k = .84 + .16 * y; return [u * .3 * k, -.06 + y * .27, -.47 + v * .22 * k]; };
+    [0, .45, 1].forEach(function(y){ [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].forEach(function(q){ L.push([T(q[0], q[1], y), T(q[2], q[3], y), y === 1 ? 1.7 : 1]); }); });
+    for (i = -4; i <= 4; i++) { a = i / 4.5; L.push([T(a, -1, 0), T(a, -1, 1), .8], [T(a, 1, 0), T(a, 1, 1), .8], [T(a, -1, 0), T(a, 1, 0), .8]); if (i > -4 && i < 4) L.push([T(-1, a, 0), T(-1, a, 1), .8], [T(1, a, 0), T(1, a, 1), .8]); }
+    var im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.0035, .0035, 1, 5), chrome, L.length), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
+    L.forEach(function(l, n){ var p = new THREE.Vector3().fromArray(l[0]), q = new THREE.Vector3().fromArray(l[1]), d = q.clone().sub(p); o.position.copy(p).add(q).multiplyScalar(.5); o.scale.set(l[2], d.length(), l[2]); o.quaternion.setFromUnitVectors(up, d.normalize()); o.updateMatrix(); im.setMatrixAt(n, o.matrix); }); im.frustumCulled = false; bike.add(noShadow(im)); })();
+  // 목 + 아이보리 무릎 가리개 + 가운데 가방(빨강 옆판, 검정 뚜껑)
+  add(bike, plate([[-.13, -.5], [.13, -.5], [.15, 0], [-.15, 0]], .04, .16, .02), ivory, 0, -.1, -.1).rotation.x = -.12;
+  [-1, 1].forEach(function(s){ var p = [[s * .1, -.16], [s * .3, -.2], [s * .43, -.42], [s * .45, -.8], [s * .42, -2], [s * .1, -2]]; if (s < 0) p.reverse(); var m = add(bike, plate(p, .12, .02, .014), ivory, 0, 0, -.06); m.rotation.y = s * .16; });
+  add(bike, plate([[-.17, -.6], [.17, -.6], [.2, -.1], [.15, 0], [-.15, 0], [-.2, -.1]], .05, .75, .02), red, 0, -.44, .1);
+  var lidM = add(bike, plate([[-.135, 0], [.135, 0], [.15, .5], [.11, .62], [-.11, .62], [-.15, .5]], .05, .022, .014), lid, 0, -.42, .72); lidM.rotation.x = -Math.PI / 2;
+  // 거울에 비친 뒷길 (그림을 조금씩 다시 그려 움직임)
+  var mCan = document.createElement('canvas'); mCan.width = 160; mCan.height = 96; var mCtx = mCan.getContext('2d'), mTex = new THREE.CanvasTexture(mCan), mN = 0; [-1, 1].forEach(function(s){ var m = bike.userData['mir' + s].material; m.map = mTex; m.needsUpdate = true; });
+  function drawMirror(){ if (mN++ % 3) return; var g = mCtx, N = NIGHT.on, i, gr = g.createLinearGradient(0, 0, 0, 44); gr.addColorStop(0, N ? '#0a0f20' : '#7fa3cf'); gr.addColorStop(1, N ? '#4a2f45' : '#f0d3ac'); g.fillStyle = gr; g.fillRect(0, 0, 160, 44);
+    g.fillStyle = N ? '#15151b' : '#4b4a4b'; g.fillRect(0, 44, 160, 52); var ph = (dist * 1000 / 15) % 1;
+    for (i = 6; i >= 0; i--) { var z = i + 1 + ph, k = 1 / z, w = 34 * k + 3, hh = 58 * k + 5, xx = 78 * k * 1.5 + 5; [-1, 1].forEach(function(s){ g.fillStyle = N ? '#0c0e17' : ['#a99c8e', '#8f949c'][(i + Math.floor(dist * 1000 / 15) + 900) % 2]; g.fillRect(80 + s * xx - (s < 0 ? w : 0), 46 - hh, w, hh + 3); if (N) { g.fillStyle = i % 2 ? '#ffcf7a' : '#ff5aa8'; g.fillRect(80 + s * (xx + w * .5) - 2 * k - 1, 44 - hh * .5, 5 * k + 1, 4 * k + 1); } }); }
+    g.fillStyle = N ? '#9fb0d0' : '#eee9dd'; for (i = 0; i < 6; i++) { var a = 1 / (i + .7 + ph), b = 1 / (i + 1.15 + ph); [-1, 1].forEach(function(s){ g.beginPath(); g.moveTo(80 + s * 26 * a, 44 + 46 * a); g.lineTo(80 + s * 30 * a, 44 + 46 * a); g.lineTo(80 + s * 30 * b, 44 + 46 * b); g.lineTo(80 + s * 26 * b, 44 + 46 * b); g.fill(); }); }
+    if (N) { g.fillStyle = 'rgba(255,240,205,.95)'; [-3, 3].forEach(function(x){ g.beginPath(); g.arc(70 + x, 49, 1.8, 0, 7); g.fill(); }); }
+    mTex.needsUpdate = true;
+    // 도장·크롬: 밤이면 밤 풍경이 비치고, 가로등을 지날 때마다 번쩍
+    var pulse = N ? 2.1 + 1.6 * Math.pow(.5 + .5 * Math.sin(dist * 1000 / 21 * 6.283), 3) : 1; shiny.forEach(function(m){ var e = N ? ENV.night : ENV.day; if (m.envMap !== e) m.envMap = e; m.envMapIntensity = m.userData.k * pulse; }); }
   // 폰 거치대 + 폰 (화면은 그림으로)
   var pCan = document.createElement('canvas'); pCan.width = 270; pCan.height = 480; var pCtx = pCan.getContext('2d'), pTex = new THREE.CanvasTexture(pCan);
-  var phone = new THREE.Group(); phone.position.set(-.27, .22, -.05); phone.rotation.set(-.25, .18, 0); bike.add(phone);
+  var phone = new THREE.Group(); phone.position.set(-.31, .27, 0); phone.rotation.set(-.25, .18, 0); bike.add(phone);
   var pBody = new THREE.Mesh(new THREE.BoxGeometry(.17, .3, .012), black); phone.add(pBody);
   var pScr = new THREE.Mesh(new THREE.PlaneGeometry(.155, .275), new THREE.MeshBasicMaterial({ map: pTex })); pScr.position.z = .0065; phone.add(pScr);
   var clamp = new THREE.Mesh(new THREE.BoxGeometry(.2, .03, .03), black); clamp.position.set(0, -.16, 0); phone.add(clamp);
-  var mount = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .18, 6), black); mount.position.set(0, -.25, .02); phone.add(mount);
+  var mount = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .09, 8), black); mount.position.set(0, -.19, -.02); phone.add(mount);
 
   // ---------- 상태 ----------
   var speed = 0, dist = 0, throttle = false, braking = false, rpm = 1100, gear = 0, crashed = 0, started = false, cruise = 35, autoAccept = true;
@@ -360,12 +408,31 @@ canvas{ display:block; }
   var job = { st: 'wait', t: 3, shop: '', fee: 0, left: 0 }, money = 0, cnt = 0;
   var SHOPS = ['김밥나라', '원조 떡볶이', '24시 치킨', '한그릇 국밥', '마라 하우스', '피자 한판', '동네 분식'];
 
-  function drawGauge(){ var g = gCtx; g.clearRect(0, 0, 256, 256); g.fillStyle = '#efe9da'; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill();
-    g.strokeStyle = '#222'; g.fillStyle = '#222'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
-    for (var v = 0; v <= 80; v += 5) { var a = (150 + v * 3) * Math.PI / 180, r2 = v % 10 ? 100 : 90; g.lineWidth = v % 10 ? 3 : 6; g.beginPath(); g.moveTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112); g.lineTo(128 + Math.cos(a) * r2, 128 + Math.sin(a) * r2); g.stroke(); if (v % 20 === 0) g.fillText(v, 128 + Math.cos(a) * 70, 137 + Math.sin(a) * 70); }
-    g.font = '16px Arial'; g.fillStyle = '#555'; g.fillText('km/h', 128, 180);
-    var na = (150 + Math.min(85, speed) * 3 + (rpm > 2500 ? (Math.random() - .5) * 1.5 : 0)) * Math.PI / 180; g.strokeStyle = '#d22'; g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(na) * 96, 128 + Math.sin(na) * 96); g.stroke();
-    g.fillStyle = '#333'; g.beginPath(); g.arc(128, 128, 12, 0, 7); g.fill(); gTex.needsUpdate = true; }
+  // 가로로 긴 계기판: 눈금이 왼쪽 아래에서 꺾여 올라가 옆으로 눕는 모양 + 기름·주행거리·중립(N)·상향등·기어
+
+  function gaugeAt(v){ var u = Math.max(0, Math.min(1, v / 120)), k = .3; return u < k ? [96 + 92 * u / k, 330 - 104 * u / k] : [188 + 372 * (u - k) / (1 - k), 226]; }
+  function drawGauge(){ var g = gCtx, i, N = NIGHT.on; g.clearRect(0, 0, 768, 560);
+    g.fillStyle = '#0c0d0f'; g.beginPath(); g.moveTo(110, 12); g.lineTo(658, 12); g.lineTo(740, 120); g.lineTo(740, 400); g.lineTo(28, 400); g.lineTo(28, 120); g.fill();
+    var lamp = function(x, t, on, c){ g.fillStyle = on ? c : '#24272b'; g.font = 'bold 40px Arial'; g.textAlign = 'center'; if (on) { g.shadowColor = c; g.shadowBlur = 22; } g.fillText(t, x, 86); g.shadowBlur = 0; };
+    lamp(200, '◀', false, '#35e07a'); lamp(320, '≡D', N, '#4aa3ff'); lamp(450, 'N', gear === 0, '#35e07a'); lamp(570, '▶', false, '#35e07a');
+    var bg = g.createLinearGradient(0, 120, 0, 400); bg.addColorStop(0, N ? '#12304a' : '#1b2b3c'); bg.addColorStop(1, '#0d1620'); g.fillStyle = bg; g.fillRect(44, 122, 680, 266);
+    // 흰 눈금 칸 + 아래 초록 띠
+    for (i = 0; i < 24; i++) { var a = gaugeAt(i * 5 + .7), b = gaugeAt(i * 5 + 4.3), hot = i >= 18; g.lineCap = 'butt'; g.strokeStyle = hot ? '#ff7a3a' : '#e9edf0'; g.lineWidth = 24; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      var ox = i < 7 ? 20 : 0, oy = i < 7 ? 14 : 24; g.strokeStyle = i >= 7 && i < 12 ? '#3f8fd6' : '#2fae6a'; g.lineWidth = 10; g.beginPath(); g.moveTo(a[0] + ox, a[1] + oy); g.lineTo(b[0] + ox, b[1] + oy); g.stroke(); }
+    g.fillStyle = '#f2f5f7'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; [[0, 66, 352], [20, 92, 262], [40, 176, 198], [60, 284, 198], [80, 372, 198], [100, 464, 198], [120, 562, 198]].forEach(function(t){ g.fillText(t[0], t[1], t[2]); });
+    g.font = '26px Arial'; g.fillText('km/h', 668, 238);
+    // 바늘
+    var sv = Math.min(120, speed) + (rpm > 2500 ? (Math.random() - .5) * .6 : 0), p = gaugeAt(sv), bx = 300, by = 402; g.strokeStyle = '#ff8a2a'; g.lineWidth = 9; g.lineCap = 'round'; if (N) { g.shadowColor = '#ff8a2a'; g.shadowBlur = 16; } g.beginPath(); g.moveTo(bx + (p[0] - bx) * .12, by + (p[1] - by) * .12); g.lineTo(p[0], p[1]); g.stroke(); g.shadowBlur = 0;
+    // 주행거리
+    var od = ('000000' + Math.floor(12146 + dist)).slice(-5) + Math.floor((dist * 10) % 10); for (i = 0; i < 6; i++) { g.fillStyle = i === 5 ? '#c9a03a' : '#050607'; g.fillRect(352 + i * 27, 318, 25, 42); g.fillStyle = i === 5 ? '#1a1406' : '#f0f0ea'; g.font = 'bold 32px Arial'; g.fillText(od[i], 364 + i * 27, 351); }
+    // 기름 + 기어
+    var fu = Math.max(.12, .82 - (dist % 60) / 85); g.fillStyle = '#ff7a3a'; g.font = 'bold 32px Arial'; g.fillText('E', 556, 316); g.fillStyle = '#e9edf0'; g.fillText('F', 706, 316); for (i = 0; i < 4; i++) { g.fillStyle = i ? '#e9edf0' : '#ff7a3a'; g.fillRect(576 + i * 29, 290, 26, 26); g.fillStyle = '#2fae6a'; g.fillRect(576 + i * 29, 320, 26, 7); }
+    g.strokeStyle = '#ff8a2a'; g.lineWidth = 6; g.beginPath(); g.moveTo(634, 378); g.lineTo(576 + 116 * fu, 292); g.stroke();
+    g.fillStyle = '#ff4a36'; g.font = 'bold 54px Arial'; if (N) { g.shadowColor = '#ff4a36'; g.shadowBlur = 14; } g.fillText(gear || '0', 222, 366); g.shadowBlur = 0;
+    // 아래 은색 판
+    var sg = g.createLinearGradient(40, 410, 720, 540); (N ? ['#3a3f47', '#6d737b', '#3c4047', '#2c2f35'] : ['#8d9196', '#dfe3e6', '#a4a8ad', '#7d8186']).forEach(function(c, n){ sg.addColorStop(n / 3, c); }); g.fillStyle = sg; g.beginPath(); g.moveTo(34, 412); g.lineTo(734, 412); g.lineTo(716, 540); g.lineTo(52, 540); g.fill();
+    g.strokeStyle = '#17181a'; g.lineWidth = 9; [[190, 90], [330, 230]].forEach(function(q){ g.beginPath(); g.moveTo(q[0], 412); g.lineTo(q[1], 540); g.stroke(); });
+    g.fillStyle = '#17181a'; g.font = 'italic 900 58px Arial'; g.fillText('배달 100', 530, 498); gTex.needsUpdate = true; }
   var phoneHtml = '';
   function drawPhone(lines, key){ if (key === phoneHtml) return; phoneHtml = key; var g = pCtx; g.fillStyle = '#101214'; g.fillRect(0, 0, 270, 480);
     g.fillStyle = '#0a0c0e'; g.fillRect(0, 0, 270, 36); g.fillStyle = '#2ed47a'; g.font = 'bold 18px sans-serif'; g.textAlign = 'left'; g.fillText('배달ON', 14, 25); g.fillStyle = '#9aa4ad'; g.textAlign = 'right'; g.fillText('17:40', 256, 25);
@@ -456,9 +523,9 @@ canvas{ display:block; }
     bike.rotation.z = -lean * .6;
     if (bike.userData.hand1) { var pr = throttle ? -.25 : 0; bike.userData.hand1.rotation.x += (pr - bike.userData.hand1.rotation.x) * dt * 8; }
     if (started) delivery(dt);
-    drawGauge(); engineSound();
+    drawGauge(); drawMirror(); engineSound();
     // 폰 수락 버튼을 폰 화면 위에 맞춤
-    if ($('accept').style.display === 'block') { var v = new THREE.Vector3(); pScr.getWorldPosition(v); v.project(cam); $('accept').style.left = ((v.x + 1) / 2 * W - 60) + 'px'; $('accept').style.top = ((1 - v.y) / 2 * H + 30) + 'px'; $('accept').style.width = '120px'; }
+    if ($('accept').style.display === 'block') { var v = new THREE.Vector3(); pScr.getWorldPosition(v); v.project(cam); $('accept').style.left = Math.max(8, (v.x + 1) / 2 * W - 100) + 'px'; $('accept').style.top = ((1 - v.y) / 2 * H + 30) + 'px'; $('accept').style.width = '120px'; }
     MB.render(Math.max(0, Math.min(1, (speed - 38) / 40)) * .5); // 38km/h 부터 점점, 최대 절반 남김
     QUAL.tick(now); requestAnimationFrame(tick);
   }
